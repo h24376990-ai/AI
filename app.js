@@ -1,10 +1,9 @@
-
 "use strict";
 
 /* =========================================================
    AUTONOMOUS CORE
    Frontend Application
-   Version: 1.0
+   Version: 1.1
    ========================================================= */
 
 /* ---------- 1. Supabase Configuration ---------- */
@@ -44,6 +43,7 @@ function showToast(message, type = "info") {
   toast.classList.add("show");
 
   window.clearTimeout(showToast.timer);
+
   showToast.timer = window.setTimeout(() => {
     toast.classList.remove("show");
   }, 3500);
@@ -79,6 +79,7 @@ function createElement(tag, className, text) {
   const element = document.createElement(tag);
 
   if (className) element.className = className;
+
   if (text !== undefined && text !== null) {
     element.textContent = String(text);
   }
@@ -94,6 +95,7 @@ function formatDate(value) {
   if (!value) return "";
 
   const date = new Date(value);
+
   if (Number.isNaN(date.getTime())) return "";
 
   return date.toLocaleString("ja-JP");
@@ -101,10 +103,11 @@ function formatDate(value) {
 
 function getErrorMessage(error) {
   if (!error) return "不明なエラーが発生しました。";
+
   return error.message || String(error);
 }
 
-/* ---------- 4. Supabase Initialization ---------- */
+/* ---------- 4. Supabase Configuration ---------- */
 
 function validateConfiguration() {
   if (
@@ -124,6 +127,571 @@ function validateConfiguration() {
     );
   }
 }
+
+/* ---------- 5. Username / Password Authentication ---------- */
+
+// メールアドレスを画面に表示せず、
+// ユーザー名を内部認証用メールアドレスに変換する。
+
+const AUTH_CONFIG = {
+  usernameMin: 3,
+  usernameMax: 24,
+  passwordMin: 8,
+  emailDomain: "@login.autonomous-core.invalid"
+};
+
+function usernameToInternalEmail(username) {
+  return (
+    username.trim().toLowerCase() +
+    AUTH_CONFIG.emailDomain
+  );
+}
+
+function validateUsername(username) {
+  return new RegExp(
+    "^[a-zA-Z0-9._-]{" +
+      AUTH_CONFIG.usernameMin +
+      "," +
+      AUTH_CONFIG.usernameMax +
+      "}$"
+  ).test(username);
+}
+
+/* ---------- 6. Authentication Styles ---------- */
+
+function injectAuthStyles() {
+  if ($("autonomousAuthStyles")) return;
+
+  const style = document.createElement("style");
+
+  style.id = "autonomousAuthStyles";
+
+  style.textContent = `
+    #autonomousAuthOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(7,10,18,.94);
+      backdrop-filter: blur(12px);
+    }
+
+    #autonomousAuthCard {
+      width: min(100%,420px);
+      padding: 28px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 18px;
+      background: #151a27;
+      color: #f4f6fb;
+      box-shadow: 0 24px 80px rgba(0,0,0,.45);
+      font-family: inherit;
+    }
+
+    #autonomousAuthCard h2 {
+      margin: 0 0 8px;
+      font-size: 22px;
+    }
+
+    #autonomousAuthCard p {
+      color: #aeb8ca;
+      line-height: 1.65;
+      font-size: 13px;
+    }
+
+    #autonomousAuthCard label {
+      display: block;
+      margin: 16px 0 7px;
+      color: #dce3ef;
+      font-size: 13px;
+    }
+
+    #autonomousAuthCard input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 12px 13px;
+      border: 1px solid #39445a;
+      border-radius: 9px;
+      background: #0d1220;
+      color: #fff;
+      font: inherit;
+      outline: none;
+    }
+
+    #autonomousAuthCard input:focus {
+      border-color: #7c9cff;
+      box-shadow: 0 0 0 3px rgba(124,156,255,.15);
+    }
+
+    #autonomousAuthSubmit {
+      width: 100%;
+      margin-top: 20px;
+      padding: 12px;
+      border: 0;
+      border-radius: 9px;
+      background: #6688f5;
+      color: white;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    #autonomousAuthSubmit:disabled {
+      opacity: .55;
+      cursor: wait;
+    }
+
+    #autonomousAuthSwitch {
+      display: block;
+      width: 100%;
+      margin-top: 14px;
+      padding: 8px;
+      border: 0;
+      background: transparent;
+      color: #a9bcff;
+      cursor: pointer;
+    }
+
+    #autonomousAuthError {
+      min-height: 20px;
+      margin-top: 12px;
+      color: #ff9b9b;
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+
+    #autonomousAuthNote {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(255,190,80,.09);
+      color: #f3d49a;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    #autonomousAccountBadge {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 10px;
+      background: #151a27;
+      color: #e8edf7;
+      font-size: 12px;
+    }
+
+    #autonomousAccountBadge button {
+      border: 0;
+      border-radius: 6px;
+      padding: 6px 9px;
+      background: #303b52;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    @media(max-width:520px) {
+      #autonomousAuthCard {
+        padding: 22px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+}
+
+/* ---------- 7. Authentication Screen ---------- */
+
+function showAuthScreen(mode) {
+  injectAuthStyles();
+
+  return new Promise((resolve) => {
+    let currentMode = mode;
+    let finished = false;
+
+    const overlay = document.createElement("div");
+
+    overlay.id = "autonomousAuthOverlay";
+
+    overlay.innerHTML = `
+      <section
+        id="autonomousAuthCard"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="autonomousAuthTitle"
+      >
+        <div style="
+          font-size:11px;
+          letter-spacing:2px;
+          color:#91a8ff;
+          margin-bottom:12px
+        ">
+          AUTONOMOUS CORE
+        </div>
+
+        <h2 id="autonomousAuthTitle"></h2>
+
+        <p id="autonomousAuthDescription"></p>
+
+        <div id="autonomousAuthNote"></div>
+
+        <form id="autonomousAuthForm" autocomplete="on">
+
+          <label for="autonomousAuthUsername">
+            ログインID
+          </label>
+
+          <input
+            id="autonomousAuthUsername"
+            name="username"
+            type="text"
+            minlength="3"
+            maxlength="24"
+            pattern="[A-Za-z0-9._-]+"
+            autocomplete="username"
+            required
+          >
+
+          <label for="autonomousAuthPassword">
+            パスワード
+          </label>
+
+          <input
+            id="autonomousAuthPassword"
+            name="password"
+            type="password"
+            minlength="8"
+            autocomplete="current-password"
+            required
+          >
+
+          <div id="autonomousAuthConfirmWrap" hidden>
+
+            <label for="autonomousAuthConfirm">
+              パスワード（確認）
+            </label>
+
+            <input
+              id="autonomousAuthConfirm"
+              name="confirmPassword"
+              type="password"
+              minlength="8"
+              autocomplete="new-password"
+            >
+
+          </div>
+
+          <button
+            id="autonomousAuthSubmit"
+            type="submit"
+          >
+            ログイン
+          </button>
+
+        </form>
+
+        <button
+          id="autonomousAuthSwitch"
+          type="button"
+        ></button>
+
+        <div
+          id="autonomousAuthError"
+          role="alert"
+        ></div>
+
+      </section>
+    `;
+
+    document.body.appendChild(overlay);
+
+    const form = $("autonomousAuthForm");
+    const usernameInput = $("autonomousAuthUsername");
+    const passwordInput = $("autonomousAuthPassword");
+    const confirmInput = $("autonomousAuthConfirm");
+    const confirmWrap = $("autonomousAuthConfirmWrap");
+    const submit = $("autonomousAuthSubmit");
+    const switchButton = $("autonomousAuthSwitch");
+    const errorBox = $("autonomousAuthError");
+
+    function finish(user) {
+      if (finished) return;
+
+      finished = true;
+
+      overlay.remove();
+
+      resolve(user);
+    }
+
+    function setMode(nextMode) {
+      currentMode = nextMode;
+
+      errorBox.textContent = "";
+      passwordInput.value = "";
+      confirmInput.value = "";
+
+      const title = $("autonomousAuthTitle");
+      const description = $("autonomousAuthDescription");
+      const note = $("autonomousAuthNote");
+
+      if (currentMode === "upgrade") {
+
+        title.textContent = "ログイン情報を設定";
+
+        description.textContent =
+          "現在の匿名アカウントをID・パスワード方式に切り替えます。既存データを引き継ぐため、この操作はこの画面を開いているブラウザで行ってください。";
+
+        note.textContent =
+          "この操作ではアカウントのユーザーIDを維持します。IDは半角英数字と . _ - の3〜24文字、パスワードは8文字以上です。";
+
+        confirmWrap.hidden = false;
+
+        submit.textContent =
+          "設定してデータを引き継ぐ";
+
+        switchButton.hidden = true;
+
+        passwordInput.autocomplete = "new-password";
+
+      } else if (currentMode === "signup") {
+
+        title.textContent = "アカウント作成";
+
+        description.textContent =
+          "自分で決めたIDとパスワードを登録します。メールアドレスの入力は不要です。";
+
+        note.textContent =
+          "IDは半角英数字と . _ - の3〜24文字、パスワードは8文字以上です。メール確認をOFFにしたSupabase設定が必要です。";
+
+        confirmWrap.hidden = false;
+
+        submit.textContent = "アカウントを作成";
+
+        switchButton.textContent =
+          "既にアカウントがある場合はログイン";
+
+        switchButton.hidden = false;
+
+        passwordInput.autocomplete = "new-password";
+
+      } else {
+
+        title.textContent = "ログイン";
+
+        description.textContent =
+          "登録したIDとパスワードを入力してください。メールアドレスは不要です。";
+
+        note.textContent =
+          "この画面ではパスワードを保存しません。忘れないよう安全な場所に保管してください。";
+
+        confirmWrap.hidden = true;
+
+        submit.textContent = "ログイン";
+
+        switchButton.textContent =
+          "初めて利用する場合はアカウント作成";
+
+        switchButton.hidden = false;
+
+        passwordInput.autocomplete = "current-password";
+      }
+    }
+
+    switchButton.addEventListener("click", () => {
+      setMode(
+        currentMode === "login"
+          ? "signup"
+          : "login"
+      );
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      errorBox.textContent = "";
+
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value;
+      const confirmation = confirmInput.value;
+
+      if (!validateUsername(username)) {
+        errorBox.textContent =
+          "IDは半角英数字と . _ - の3〜24文字で入力してください。";
+
+        return;
+      }
+
+      if (password.length < AUTH_CONFIG.passwordMin) {
+        errorBox.textContent =
+          "パスワードは8文字以上にしてください。";
+
+        return;
+      }
+
+      if (
+        currentMode !== "login" &&
+        password !== confirmation
+      ) {
+        errorBox.textContent =
+          "確認用パスワードが一致しません。";
+
+        return;
+      }
+
+      submit.disabled = true;
+      submit.textContent = "処理中...";
+
+      try {
+        const email = usernameToInternalEmail(username);
+
+        let user = null;
+
+        if (currentMode === "upgrade") {
+
+          const { data, error } =
+            await state.supabase.auth.updateUser({
+              email,
+              password,
+              data: {
+                username: username.toLowerCase()
+              }
+            });
+
+          if (error) throw error;
+
+          user = data.user;
+
+        } else if (currentMode === "signup") {
+
+          const { data, error } =
+            await state.supabase.auth.signUp({
+              email,
+              password,
+              options: {
+                data: {
+                  username: username.toLowerCase()
+                }
+              }
+            });
+
+          if (error) throw error;
+
+          user = data.user;
+
+          if (!data.session) {
+            throw new Error(
+              "登録は受け付けられましたがログインできませんでした。SupabaseのConfirm emailをOFFにしてから、もう一度ログインしてください。"
+            );
+          }
+
+        } else {
+
+          const { data, error } =
+            await state.supabase.auth.signInWithPassword({
+              email,
+              password
+            });
+
+          if (error) throw error;
+
+          user = data.user;
+        }
+
+        if (!user) {
+          throw new Error(
+            "ユーザー情報を取得できませんでした。"
+          );
+        }
+
+        finish(user);
+
+      } catch (error) {
+
+        console.error(
+          "Authentication error:",
+          error
+        );
+
+        const message = getErrorMessage(error);
+
+        submit.disabled = false;
+
+        setMode(currentMode);
+
+        errorBox.textContent = message;
+      }
+    });
+
+    setMode(currentMode);
+
+    usernameInput.focus();
+  });
+}
+
+/* ---------- 8. Account Badge ---------- */
+
+function showAccountBadge() {
+  const oldBadge = $("autonomousAccountBadge");
+
+  if (oldBadge) oldBadge.remove();
+
+  const badge = document.createElement("div");
+
+  badge.id = "autonomousAccountBadge";
+
+  const username =
+    state.user?.user_metadata?.username ||
+    "ログイン中";
+
+  const label = createElement(
+    "span",
+    "",
+    "ID: " + username
+  );
+
+  const logout = createElement(
+    "button",
+    "",
+    "ログアウト"
+  );
+
+  logout.type = "button";
+
+  logout.addEventListener("click", async () => {
+
+    if (!window.confirm("ログアウトしますか？")) {
+      return;
+    }
+
+    const { error } =
+      await state.supabase.auth.signOut();
+
+    if (error) {
+      showToast(
+        "ログアウトに失敗しました: " +
+        getErrorMessage(error),
+        "error"
+      );
+
+      return;
+    }
+
+    window.location.reload();
+  });
+
+  badge.append(label, logout);
+
+  document.body.appendChild(badge);
+}
+
+/* ---------- 9. Supabase Initialization ---------- */
 
 async function initializeSupabase() {
   validateConfiguration();
@@ -146,33 +714,52 @@ async function initializeSupabase() {
   if (error) throw error;
 
   if (data.session && data.session.user) {
-    state.user = data.session.user;
+
+    const currentUser = data.session.user;
+
+    if (currentUser.is_anonymous) {
+
+      // 既存匿名ユーザーを同じUIDのまま移行
+      state.user = await showAuthScreen("upgrade");
+
+    } else {
+
+      state.user = currentUser;
+    }
+
   } else {
-    const result =
-      await state.supabase.auth.signInAnonymously();
 
-    if (result.error) throw result.error;
-
-    state.user = result.data.user;
+    // セッションがない場合はログイン画面
+    state.user = await showAuthScreen("login");
   }
 
   if (!state.user) {
-    throw new Error("ユーザー情報を取得できませんでした。");
+    throw new Error("ログインできませんでした。");
   }
 
   state.initialized = true;
-  setConnectionStatus("データベース接続済み", true);
+
+  setConnectionStatus(
+    "データベース接続済み",
+    true
+  );
+
+  showAccountBadge();
 }
 
-/* ---------- 5. Database Access ---------- */
+/* ---------- 10. Database Access ---------- */
 
 function getDatabase() {
   if (!state.supabase || !state.user) {
-    throw new Error("データベースが初期化されていません。");
+    throw new Error(
+      "データベースが初期化されていません。"
+    );
   }
 
   return state.supabase;
 }
+
+/* ---------- 11. Load Projects ---------- */
 
 async function loadProjects() {
   const db = getDatabase();
@@ -181,12 +768,16 @@ async function loadProjects() {
     .from("projects")
     .select("*")
     .eq("owner_id", state.user.id)
-    .order("created_at", { ascending: false });
+    .order("created_at", {
+      ascending: false
+    });
 
   if (error) throw error;
 
   state.projects = data || [];
 }
+
+/* ---------- 12. Load Tasks ---------- */
 
 async function loadTasks() {
   const db = getDatabase();
@@ -195,7 +786,9 @@ async function loadTasks() {
     .from("tasks")
     .select("*")
     .eq("owner_id", state.user.id)
-    .order("created_at", { ascending: false })
+    .order("created_at", {
+      ascending: false
+    })
     .limit(CONFIG.taskLimit);
 
   if (error) throw error;
@@ -203,48 +796,72 @@ async function loadTasks() {
   state.tasks = data || [];
 }
 
+/* ---------- 13. Load All Data ---------- */
+
 async function loadAllData() {
   if (state.loading) return;
 
   state.loading = true;
 
   try {
+
     await Promise.all([
       loadProjects(),
       loadTasks()
     ]);
 
     renderAll();
+
   } catch (error) {
-    console.error("Data loading error:", error);
+
+    console.error(
+      "Data loading error:",
+      error
+    );
+
     showToast(
-      "データ取得に失敗しました: " + getErrorMessage(error),
+      "データ取得に失敗しました: " +
+      getErrorMessage(error),
       "error"
     );
+
   } finally {
+
     state.loading = false;
   }
 }
 
-/* ---------- 6. Project Management ---------- */
+/* ---------- 14. Project Management ---------- */
 
 async function createProject(event) {
   event.preventDefault();
 
-  const name = $("projectName")?.value.trim();
-  const type = $("projectType")?.value || "general";
+  const name =
+    $("projectName")?.value.trim();
+
+  const type =
+    $("projectType")?.value || "general";
 
   if (!name) {
-    showToast("プロジェクト名を入力してください。", "error");
+    showToast(
+      "プロジェクト名を入力してください。",
+      "error"
+    );
+
     return;
   }
 
   if (name.length > CONFIG.maxProjectName) {
-    showToast("プロジェクト名が長すぎます。", "error");
+    showToast(
+      "プロジェクト名が長すぎます。",
+      "error"
+    );
+
     return;
   }
 
   try {
+
     const db = getDatabase();
 
     const { error } = await db
@@ -260,52 +877,89 @@ async function createProject(event) {
     $("projectForm").reset();
 
     await loadProjects();
+
     renderAll();
 
-    showToast("プロジェクトを作成しました。", "success");
-  } catch (error) {
-    console.error("Project creation error:", error);
     showToast(
-      "作成に失敗しました: " + getErrorMessage(error),
+      "プロジェクトを作成しました。",
+      "success"
+    );
+
+  } catch (error) {
+
+    console.error(
+      "Project creation error:",
+      error
+    );
+
+    showToast(
+      "作成に失敗しました: " +
+      getErrorMessage(error),
       "error"
     );
   }
 }
 
-/* ---------- 7. Task Management ---------- */
+/* ---------- 15. Task Management ---------- */
 
 async function createTask(event) {
   event.preventDefault();
 
-  const title = $("taskTitle")?.value.trim();
-  const projectId = $("taskProject")?.value || null;
-  const priority = $("taskPriority")?.value || "normal";
-  const description = $("taskDescription")?.value.trim() || "";
+  const title =
+    $("taskTitle")?.value.trim();
+
+  const projectId =
+    $("taskProject")?.value || null;
+
+  const priority =
+    $("taskPriority")?.value || "normal";
+
+  const description =
+    $("taskDescription")?.value.trim() || "";
 
   if (!title) {
-    showToast("タスク名を入力してください。", "error");
+    showToast(
+      "タスク名を入力してください。",
+      "error"
+    );
+
     return;
   }
 
   if (title.length > CONFIG.maxTaskTitle) {
-    showToast("タスク名が長すぎます。", "error");
+    showToast(
+      "タスク名が長すぎます。",
+      "error"
+    );
+
     return;
   }
 
   if (description.length > CONFIG.maxDescription) {
-    showToast("説明文が長すぎます。", "error");
+    showToast(
+      "説明文が長すぎます。",
+      "error"
+    );
+
     return;
   }
 
   if (
     projectId &&
-    !state.projects.some((project) => project.id === projectId)
+    !state.projects.some(
+      (project) => project.id === projectId
+    )
   ) {
-    showToast("選択したプロジェクトが見つかりません。", "error");
+    showToast(
+      "選択したプロジェクトが見つかりません。",
+      "error"
+    );
+
     return;
   }
 
   try {
+
     const db = getDatabase();
 
     const { error } = await db
@@ -324,17 +978,30 @@ async function createTask(event) {
     $("taskForm").reset();
 
     await loadTasks();
+
     renderAll();
 
-    showToast("タスクを登録しました。", "success");
-  } catch (error) {
-    console.error("Task creation error:", error);
     showToast(
-      "登録に失敗しました: " + getErrorMessage(error),
+      "タスクを登録しました。",
+      "success"
+    );
+
+  } catch (error) {
+
+    console.error(
+      "Task creation error:",
+      error
+    );
+
+    showToast(
+      "登録に失敗しました: " +
+      getErrorMessage(error),
       "error"
     );
   }
 }
+
+/* ---------- 16. Update Task Status ---------- */
 
 async function updateTaskStatus(taskId, newStatus) {
   const allowedStatuses = [
@@ -346,35 +1013,53 @@ async function updateTaskStatus(taskId, newStatus) {
   ];
 
   if (!allowedStatuses.includes(newStatus)) {
-    showToast("不正なステータスです。", "error");
+    showToast(
+      "不正なステータスです。",
+      "error"
+    );
+
     return;
   }
 
   try {
+
     const db = getDatabase();
 
     const { error } = await db
       .from("tasks")
-      .update({ status: newStatus })
+      .update({
+        status: newStatus
+      })
       .eq("id", taskId)
       .eq("owner_id", state.user.id);
 
     if (error) throw error;
 
     await loadTasks();
+
     renderAll();
 
-    showToast("タスク状態を更新しました。", "success");
-  } catch (error) {
-    console.error("Task update error:", error);
     showToast(
-      "更新に失敗しました: " + getErrorMessage(error),
+      "タスク状態を更新しました。",
+      "success"
+    );
+
+  } catch (error) {
+
+    console.error(
+      "Task update error:",
+      error
+    );
+
+    showToast(
+      "更新に失敗しました: " +
+      getErrorMessage(error),
       "error"
     );
   }
 }
 
-/* ---------- 8. Rendering: Projects ---------- */
+/* ---------- 17. Project Rendering ---------- */
 
 function renderProjects() {
   const container = $("projectList");
@@ -391,33 +1076,58 @@ function renderProjects() {
     "",
     "プロジェクトを選択"
   );
+
   defaultOption.value = "";
+
   taskProject.appendChild(defaultOption);
 
   if (state.projects.length === 0) {
+
     container.appendChild(
-      createEmptyState("プロジェクトはまだありません。")
+      createEmptyState(
+        "プロジェクトはまだありません。"
+      )
     );
+
     return;
   }
 
   state.projects.forEach((project) => {
+
     const option = createElement(
       "option",
       "",
       project.name || "名称未設定"
     );
+
     option.value = project.id;
+
     taskProject.appendChild(option);
 
-    const card = createElement("div", "project-item");
-
-    const info = createElement("div", "item-main");
-    info.appendChild(
-      createElement("strong", "item-title", project.name || "名称未設定")
+    const card = createElement(
+      "div",
+      "project-item"
     );
+
+    const info = createElement(
+      "div",
+      "item-main"
+    );
+
     info.appendChild(
-      createElement("span", "item-meta", project.type || "general")
+      createElement(
+        "strong",
+        "item-title",
+        project.name || "名称未設定"
+      )
+    );
+
+    info.appendChild(
+      createElement(
+        "span",
+        "item-meta",
+        project.type || "general"
+      )
     );
 
     const date = createElement(
@@ -427,18 +1137,21 @@ function renderProjects() {
     );
 
     card.append(info, date);
+
     container.appendChild(card);
   });
 }
 
-/* ---------- 9. Rendering: Tasks ---------- */
+/* ---------- 18. Task Rendering ---------- */
 
 function getProjectName(projectId) {
   const project = state.projects.find(
     (item) => item.id === projectId
   );
 
-  return project ? project.name : "未分類";
+  return project
+    ? project.name
+    : "未分類";
 }
 
 function getStatusLabel(status) {
@@ -454,15 +1167,26 @@ function getStatusLabel(status) {
 }
 
 function renderTaskItem(task, compact = false) {
-  const card = createElement("div", "task-item");
-
-  const main = createElement("div", "item-main");
-
-  main.appendChild(
-    createElement("strong", "item-title", task.title || "名称未設定")
+  const card = createElement(
+    "div",
+    "task-item"
   );
 
-  const projectName = getProjectName(task.project_id);
+  const main = createElement(
+    "div",
+    "item-main"
+  );
+
+  main.appendChild(
+    createElement(
+      "strong",
+      "item-title",
+      task.title || "名称未設定"
+    )
+  );
+
+  const projectName =
+    getProjectName(task.project_id);
 
   main.appendChild(
     createElement(
@@ -473,12 +1197,20 @@ function renderTaskItem(task, compact = false) {
   );
 
   if (task.description && !compact) {
+
     main.appendChild(
-      createElement("p", "item-description", task.description)
+      createElement(
+        "p",
+        "item-description",
+        task.description
+      )
     );
   }
 
-  const controls = createElement("div", "task-controls");
+  const controls = createElement(
+    "div",
+    "task-controls"
+  );
 
   const status = createElement(
     "span",
@@ -489,9 +1221,15 @@ function renderTaskItem(task, compact = false) {
   controls.appendChild(status);
 
   if (!compact) {
+
     const select = document.createElement("select");
+
     select.className = "status-select";
-    select.setAttribute("aria-label", "タスク状態");
+
+    select.setAttribute(
+      "aria-label",
+      "タスク状態"
+    );
 
     const statuses = [
       ["pending", "待機中"],
@@ -502,14 +1240,26 @@ function renderTaskItem(task, compact = false) {
     ];
 
     statuses.forEach(([value, label]) => {
-      const option = createElement("option", "", label);
+
+      const option = createElement(
+        "option",
+        "",
+        label
+      );
+
       option.value = value;
-      option.selected = task.status === value;
+
+      option.selected =
+        task.status === value;
+
       select.appendChild(option);
     });
 
     select.addEventListener("change", () => {
-      updateTaskStatus(task.id, select.value);
+      updateTaskStatus(
+        task.id,
+        select.value
+      );
     });
 
     controls.appendChild(select);
@@ -525,47 +1275,68 @@ function renderTasks() {
   const dashboard = $("dashboardTaskList");
 
   if (container) {
+
     container.replaceChildren();
 
     if (state.tasks.length === 0) {
+
       container.appendChild(
-        createEmptyState("タスクはまだありません。")
+        createEmptyState(
+          "タスクはまだありません。"
+        )
       );
+
     } else {
+
       state.tasks.forEach((task) => {
-        container.appendChild(renderTaskItem(task));
+        container.appendChild(
+          renderTaskItem(task)
+        );
       });
     }
   }
 
   if (dashboard) {
+
     dashboard.replaceChildren();
 
     if (state.tasks.length === 0) {
+
       dashboard.appendChild(
-        createEmptyState("タスクはまだありません。")
+        createEmptyState(
+          "タスクはまだありません。"
+        )
       );
+
     } else {
+
       state.tasks.slice(0, 5).forEach((task) => {
-        dashboard.appendChild(renderTaskItem(task, true));
+        dashboard.appendChild(
+          renderTaskItem(task, true)
+        );
       });
     }
   }
 }
 
-/* ---------- 10. Dashboard ---------- */
+/* ---------- 19. Dashboard ---------- */
 
 function renderDashboard() {
-  const projectCount = state.projects.length;
-  const taskCount = state.tasks.length;
+  const projectCount =
+    state.projects.length;
 
-  const runningCount = state.tasks.filter(
-    (task) => task.status === "running"
-  ).length;
+  const taskCount =
+    state.tasks.length;
 
-  const completedCount = state.tasks.filter(
-    (task) => task.status === "completed"
-  ).length;
+  const runningCount =
+    state.tasks.filter(
+      (task) => task.status === "running"
+    ).length;
+
+  const completedCount =
+    state.tasks.filter(
+      (task) => task.status === "completed"
+    ).length;
 
   setText("projectCount", projectCount);
   setText("taskCount", taskCount);
@@ -573,26 +1344,91 @@ function renderDashboard() {
   setText("completedCount", completedCount);
 }
 
-/* ---------- 11. Navigation ---------- */
+/* ---------- 20. Navigation ---------- */
 
 const VIEW_NAMES = {
-  dashboard: ["dashboardView", "ダッシュボード", "DASHBOARD"],
-  projects: ["projectsView", "プロジェクト", "PROJECTS"],
-  tasks: ["tasksView", "タスク管理", "TASKS"],
-  studio: ["studioView", "Core Studio", "CORE STUDIO"],
-  research: ["researchView", "自律研究", "RESEARCH"],
-  memory: ["memoryView", "知識・記憶", "MEMORY"],
-  assets: ["assetsView", "アセット管理", "ASSETS"],
-  plugins: ["pluginsView", "プラグイン", "PLUGINS"],
-  providers: ["providersView", "AIプロバイダー", "PROVIDERS"],
-  security: ["securityView", "セキュリティ", "SECURITY"],
-  approvals: ["approvalsView", "承認管理", "APPROVALS"],
-  logs: ["logsView", "システムログ", "LOGS"],
-  settings: ["settingsView", "設定", "SETTINGS"]
+  dashboard: [
+    "dashboardView",
+    "ダッシュボード",
+    "DASHBOARD"
+  ],
+
+  projects: [
+    "projectsView",
+    "プロジェクト",
+    "PROJECTS"
+  ],
+
+  tasks: [
+    "tasksView",
+    "タスク管理",
+    "TASKS"
+  ],
+
+  studio: [
+    "studioView",
+    "Core Studio",
+    "CORE STUDIO"
+  ],
+
+  research: [
+    "researchView",
+    "自律研究",
+    "RESEARCH"
+  ],
+
+  memory: [
+    "memoryView",
+    "知識・記憶",
+    "MEMORY"
+  ],
+
+  assets: [
+    "assetsView",
+    "アセット管理",
+    "ASSETS"
+  ],
+
+  plugins: [
+    "pluginsView",
+    "プラグイン",
+    "PLUGINS"
+  ],
+
+  providers: [
+    "providersView",
+    "AIプロバイダー",
+    "PROVIDERS"
+  ],
+
+  security: [
+    "securityView",
+    "セキュリティ",
+    "SECURITY"
+  ],
+
+  approvals: [
+    "approvalsView",
+    "承認管理",
+    "APPROVALS"
+  ],
+
+  logs: [
+    "logsView",
+    "システムログ",
+    "LOGS"
+  ],
+
+  settings: [
+    "settingsView",
+    "設定",
+    "SETTINGS"
+  ]
 };
 
 function navigateTo(viewName) {
   const config = VIEW_NAMES[viewName];
+
   if (!config) return;
 
   document.querySelectorAll(".view").forEach((view) => {
@@ -600,9 +1436,13 @@ function navigateTo(viewName) {
   });
 
   const target = $(config[0]);
-  if (target) target.classList.add("active");
+
+  if (target) {
+    target.classList.add("active");
+  }
 
   document.querySelectorAll(".nav-item").forEach((item) => {
+
     item.classList.toggle(
       "active",
       item.dataset.view === viewName
@@ -610,47 +1450,78 @@ function navigateTo(viewName) {
   });
 
   setText("pageTitle", config[1]);
+
   setText("currentSection", config[2]);
 
   $("sidebar")?.classList.remove("mobile-open");
 }
 
-/* ---------- 12. Event Listeners ---------- */
+/* ---------- 21. Event Listeners ---------- */
 
 function setupNavigation() {
   document.querySelectorAll("[data-view]").forEach((element) => {
+
     element.addEventListener("click", () => {
+
       navigateTo(element.dataset.view);
+
     });
   });
 
   $("mobileMenu")?.addEventListener("click", () => {
+
     $("sidebar")?.classList.toggle("mobile-open");
+
   });
 }
+
+/* ---------- 22. Forms ---------- */
 
 function setupForms() {
-  $("projectForm")?.addEventListener("submit", createProject);
-  $("taskForm")?.addEventListener("submit", createTask);
+  $("projectForm")?.addEventListener(
+    "submit",
+    createProject
+  );
 
-  $("researchForm")?.addEventListener("submit", (event) => {
-    event.preventDefault();
+  $("taskForm")?.addEventListener(
+    "submit",
+    createTask
+  );
 
-    showToast(
-      "研究エンジンはまだ接続されていません。現在は登録処理を行いません。",
-      "info"
-    );
-  });
+  $("researchForm")?.addEventListener(
+    "submit",
+    (event) => {
+
+      event.preventDefault();
+
+      showToast(
+        "研究エンジンはまだ接続されていません。現在は登録処理を行いません。",
+        "info"
+      );
+
+    }
+  );
 }
+
+/* ---------- 23. Refresh ---------- */
 
 function setupRefresh() {
-  $("refreshButton")?.addEventListener("click", async () => {
-    await loadAllData();
-    showToast("データを更新しました。", "success");
-  });
+  $("refreshButton")?.addEventListener(
+    "click",
+    async () => {
+
+      await loadAllData();
+
+      showToast(
+        "データを更新しました。",
+        "success"
+      );
+
+    }
+  );
 }
 
-/* ---------- 13. Render All ---------- */
+/* ---------- 24. Render All ---------- */
 
 function renderAll() {
   renderProjects();
@@ -658,22 +1529,33 @@ function renderAll() {
   renderDashboard();
 }
 
-/* ---------- 14. Error Handling ---------- */
+/* ---------- 25. Error Handling ---------- */
 
 function showFatalError(error) {
-  console.error("Autonomous Core initialization error:", error);
+  console.error(
+    "Autonomous Core initialization error:",
+    error
+  );
 
-  setConnectionStatus("接続エラー", false);
-  setRuntimeStatus("RUNTIME: ERROR");
+  setConnectionStatus(
+    "接続エラー",
+    false
+  );
+
+  setRuntimeStatus(
+    "RUNTIME: ERROR"
+  );
 
   showToast(
-    "初期化に失敗しました: " + getErrorMessage(error),
+    "初期化に失敗しました: " +
+    getErrorMessage(error),
     "error"
   );
 
   const statusList = $("engineStatusList");
 
   if (statusList) {
+
     statusList.replaceChildren(
       createElement(
         "div",
@@ -684,21 +1566,34 @@ function showFatalError(error) {
   }
 }
 
-/* ---------- 15. Application Startup ---------- */
+/* ---------- 26. Application Startup ---------- */
 
 async function startApplication() {
+
   setupNavigation();
+
   setupForms();
+
   setupRefresh();
 
-  setConnectionStatus("接続確認中", false);
-  setRuntimeStatus("RUNTIME: STANDBY");
+  setConnectionStatus(
+    "接続確認中",
+    false
+  );
+
+  setRuntimeStatus(
+    "RUNTIME: STANDBY"
+  );
 
   try {
+
     await initializeSupabase();
+
     await loadAllData();
 
-    setRuntimeStatus("RUNTIME: FOUNDATION READY");
+    setRuntimeStatus(
+      "RUNTIME: FOUNDATION READY"
+    );
 
     showToast(
       "Autonomous Coreの基礎画面を起動しました。",
@@ -706,8 +1601,15 @@ async function startApplication() {
     );
 
   } catch (error) {
+
     showFatalError(error);
+
   }
 }
 
-document.addEventListener("DOMContentLoaded", startApplication);
+/* ---------- 27. Start ---------- */
+
+document.addEventListener(
+  "DOMContentLoaded",
+  startApplication
+);
