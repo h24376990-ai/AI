@@ -3,173 +3,362 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#10131c">
+  <meta name="description" content="Autonomous Core - 自律型AI統合開発・研究基盤">
   <title>Autonomous Core</title>
   <link rel="stylesheet" href="styles.css">
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
-    <header class="topbar">
+
+    <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <div class="brand-icon">AC</div>
+        <div class="brand-icon">A</div>
         <div>
-          <strong>Autonomous Core</strong>
-          <small>Autonomous Intelligence Platform</small>
+          <div class="brand-name">AUTONOMOUS</div>
+          <div class="brand-subtitle">CORE SYSTEM</div>
         </div>
       </div>
-      <div id="connectionStatus" class="status-pill">未接続</div>
-    </header>
 
-    <main>
-      <section id="authView" class="auth-section">
-        <div class="auth-card">
-          <div class="eyebrow">AUTONOMOUS CORE</div>
-          <h1>自律型AI基盤</h1>
-          <p class="muted">アカウントにログインして管理画面を開きます。</p>
+      <div class="sidebar-section">
+        <div class="section-label">MAIN</div>
+        <button class="nav-item active" data-view="dashboard">
+          <span>▦</span> ダッシュボード
+        </button>
+        <button class="nav-item" data-view="projects">
+          <span>◫</span> プロジェクト
+        </button>
+        <button class="nav-item" data-view="tasks">
+          <span>☷</span> タスク管理
+        </button>
+        <button class="nav-item" data-view="studio">
+          <span>⌘</span> Core Studio
+        </button>
+        <button class="nav-item" data-view="research">
+          <span>⌕</span> 自律研究
+        </button>
+      </div>
 
-          <form id="authForm">
-            <label for="email">メールアドレス</label>
-            <input id="email" type="email" autocomplete="email"
-              placeholder="name@example.com" required>
+      <div class="sidebar-section">
+        <div class="section-label">SYSTEM</div>
+        <button class="nav-item" data-view="memory">
+          <span>▤</span> 知識・記憶
+        </button>
+        <button class="nav-item" data-view="assets">
+          <span>◇</span> アセット管理
+        </button>
+        <button class="nav-item" data-view="plugins">
+          <span>▧</span> プラグイン
+        </button>
+        <button class="nav-item" data-view="providers">
+          <span>◉</span> AIプロバイダー
+        </button>
+      </div>
 
-            <label for="password">パスワード</label>
-            <input id="password" type="password"
-              autocomplete="current-password" minlength="6"
-              placeholder="6文字以上" required>
+      <div class="sidebar-section">
+        <div class="section-label">CONTROL</div>
+        <button class="nav-item" data-view="security">
+          <span>⬡</span> セキュリティ
+        </button>
+        <button class="nav-item" data-view="approvals">
+          <span>✓</span> 承認管理
+        </button>
+        <button class="nav-item" data-view="logs">
+          <span>≡</span> システムログ
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span>⚙</span> 設定
+        </button>
+      </div>
 
-            <button id="loginButton" class="primary-button" type="submit">
-              ログイン
-            </button>
-          </form>
-
-          <button id="signupButton" class="secondary-button" type="button">
-            新規アカウント作成
-          </button>
-          <p id="authMessage" class="message" role="status"></p>
+      <div class="sidebar-bottom">
+        <div class="system-indicator">
+          <span class="status-dot" id="systemDot"></span>
+          <span id="systemLabel">接続確認中</span>
         </div>
-      </section>
+        <div class="version-label">AUTONOMOUS CORE v1.0</div>
+      </div>
+    </aside>
 
-      <section id="dashboardView" hidden>
-        <div class="welcome-row">
-          <div>
-            <div class="eyebrow">CONTROL CENTER</div>
-            <h1>ダッシュボード</h1>
-            <p id="userEmail" class="muted"></p>
-          </div>
-          <button id="logoutButton" class="secondary-button" type="button">
-            ログアウト
-          </button>
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu">☰</button>
+        <div>
+          <div class="breadcrumb">AUTONOMOUS CORE / <span id="currentSection">DASHBOARD</span></div>
+          <h1 id="pageTitle">ダッシュボード</h1>
         </div>
-
-        <div class="stats-grid">
-          <article class="stat-card">
-            <span>プロジェクト</span>
-            <strong id="projectCount">0</strong>
-          </article>
-          <article class="stat-card">
-            <span>タスク合計</span>
-            <strong id="taskCount">0</strong>
-          </article>
-          <article class="stat-card">
-            <span>実行中</span>
-            <strong id="runningCount">0</strong>
-          </article>
-          <article class="stat-card">
-            <span>完了</span>
-            <strong id="completedCount">0</strong>
-          </article>
+        <div class="topbar-actions">
+          <span class="connection-label" id="connectionStatus">接続確認中</span>
+          <button class="icon-button" id="refreshButton" title="更新">↻</button>
         </div>
+      </header>
 
-        <section class="panel">
-          <div class="panel-heading">
+      <div class="content-area">
+
+        <section class="view active" id="dashboardView">
+          <div class="welcome-row">
             <div>
-              <div class="eyebrow">PROJECT MANAGEMENT</div>
-              <h2>プロジェクト</h2>
+              <h2>システム概要</h2>
+              <p>自律型AI基盤の稼働状況を管理します。</p>
+            </div>
+            <div class="system-badge" id="runtimeStatus">RUNTIME: STANDBY</div>
+          </div>
+
+          <div class="stats-grid">
+            <article class="stat-card">
+              <div class="stat-label">プロジェクト</div>
+              <div class="stat-value" id="projectCount">0</div>
+              <div class="stat-note">登録済み</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-label">タスク</div>
+              <div class="stat-value" id="taskCount">0</div>
+              <div class="stat-note">総タスク数</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-label">実行中</div>
+              <div class="stat-value" id="runningCount">0</div>
+              <div class="stat-note">処理中のタスク</div>
+            </article>
+            <article class="stat-card">
+              <div class="stat-label">完了</div>
+              <div class="stat-value" id="completedCount">0</div>
+              <div class="stat-note">完了済みタスク</div>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h3>最近のタスク</h3>
+                  <p>登録されたタスクの一覧</p>
+                </div>
+                <button class="text-button" data-view="tasks">すべて見る →</button>
+              </div>
+              <div id="dashboardTaskList" class="empty-state">
+                タスクはまだありません。
+              </div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <h3>システム状態</h3>
+                  <p>各エンジンの状態</p>
+                </div>
+              </div>
+              <div class="engine-list" id="engineStatusList">
+                <div class="engine-row">
+                  <span>Core Runtime</span><span class="engine-state pending">準備中</span>
+                </div>
+                <div class="engine-row">
+                  <span>Thinking Engine</span><span class="engine-state pending">準備中</span>
+                </div>
+                <div class="engine-row">
+                  <span>Research Engine</span><span class="engine-state pending">準備中</span>
+                </div>
+                <div class="engine-row">
+                  <span>Development Engine</span><span class="engine-state pending">準備中</span>
+                </div>
+                <div class="engine-row">
+                  <span>Validation Engine</span><span class="engine-state pending">準備中</span>
+                </div>
+                <div class="engine-row">
+                  <span>Memory Engine</span><span class="engine-state pending">準備中</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="view" id="projectsView">
+          <div class="view-heading">
+            <div>
+              <h2>プロジェクト管理</h2>
+              <p>AIが取り組むプロジェクトを管理します。</p>
             </div>
           </div>
 
-          <form id="projectForm" class="inline-form">
-            <input id="projectName" type="text"
-              placeholder="プロジェクト名" maxlength="100" required>
-            <select id="projectType">
-              <option value="general">一般</option>
-              <option value="website">Webサイト</option>
-              <option value="game">ゲーム</option>
-              <option value="research">研究</option>
-              <option value="software">ソフトウェア</option>
-            </select>
-            <button class="primary-button" type="submit">追加</button>
-          </form>
+          <article class="panel">
+            <h3>新しいプロジェクト</h3>
+            <form id="projectForm" class="form-grid">
+              <label>
+                プロジェクト名
+                <input id="projectName" type="text" maxlength="120" required placeholder="例：Webアプリ開発">
+              </label>
+              <label>
+                種類
+                <select id="projectType">
+                  <option value="general">一般</option>
+                  <option value="website">Webサイト</option>
+                  <option value="game">ゲーム</option>
+                  <option value="software">ソフトウェア</option>
+                  <option value="research">数学・科学研究</option>
+                  <option value="data">データ分析</option>
+                  <option value="automation">自動化</option>
+                </select>
+              </label>
+              <div class="form-actions">
+                <button class="primary-button" type="submit">プロジェクトを作成</button>
+              </div>
+            </form>
+          </article>
 
-          <div id="projectList" class="project-list">
-            <p class="muted">プロジェクトを読み込みます。</p>
-          </div>
+          <article class="panel">
+            <div class="panel-heading"><h3>プロジェクト一覧</h3></div>
+            <div id="projectList" class="empty-state">読み込み中...</div>
+          </article>
         </section>
 
-        <section class="panel">
-          <div class="panel-heading">
+        <section class="view" id="tasksView">
+          <div class="view-heading">
             <div>
-              <div class="eyebrow">TASK MANAGEMENT</div>
-              <h2>タスク</h2>
+              <h2>タスク管理</h2>
+              <p>実行する作業と優先順位を管理します。</p>
             </div>
-            <button id="refreshButton" class="secondary-button" type="button">
-              更新
-            </button>
           </div>
 
-          <form id="taskForm" class="task-form">
-            <input id="taskTitle" type="text"
-              placeholder="タスク名" maxlength="200" required>
-            <select id="taskProject">
-              <option value="">プロジェクトなし</option>
-            </select>
-            <select id="taskPriority">
-              <option value="5">優先度：通常</option>
-              <option value="10">優先度：最高</option>
-              <option value="8">優先度：高</option>
-              <option value="3">優先度：低</option>
-              <option value="1">優先度：最低</option>
-            </select>
-            <textarea id="taskDescription"
-              placeholder="タスクの説明（任意）" rows="3"></textarea>
-            <button class="primary-button" type="submit">タスクを追加</button>
-          </form>
+          <article class="panel">
+            <h3>新しいタスク</h3>
+            <form id="taskForm" class="form-grid">
+              <label class="full-width">
+                タスク名
+                <input id="taskTitle" type="text" maxlength="200" required placeholder="実行させたい作業">
+              </label>
+              <label>
+                プロジェクト
+                <select id="taskProject">
+                  <option value="">プロジェクトを選択</option>
+                </select>
+              </label>
+              <label>
+                優先順位
+                <select id="taskPriority">
+                  <option value="normal">通常</option>
+                  <option value="high">高</option>
+                  <option value="urgent">最優先</option>
+                  <option value="low">低</option>
+                </select>
+              </label>
+              <label class="full-width">
+                詳細・目的
+                <textarea id="taskDescription" rows="4" maxlength="10000" placeholder="作業内容や達成条件"></textarea>
+              </label>
+              <div class="form-actions">
+                <button class="primary-button" type="submit">タスクを登録</button>
+              </div>
+            </form>
+          </article>
 
-          <div id="taskList" class="task-list">
-            <p class="muted">タスクを読み込みます。</p>
-          </div>
+          <article class="panel">
+            <div class="panel-heading"><h3>タスク一覧</h3></div>
+            <div id="taskList" class="empty-state">読み込み中...</div>
+          </article>
         </section>
 
-        <section class="panel system-panel">
-          <div class="eyebrow">SYSTEM STATUS</div>
-          <h2>システム状態</h2>
-          <div class="system-row">
-            <span>Supabase接続</span>
-            <strong id="supabaseStatus">確認中</strong>
+        <section class="view" id="studioView">
+          <div class="view-heading">
+            <div>
+              <h2>Core Studio</h2>
+              <p>Webサイト・ゲーム・ソフトウェアなどを開発する統合環境。</p>
+            </div>
           </div>
-          <div class="system-row">
-            <span>自律実行エンジン</span>
-            <strong class="not-ready">未実装</strong>
+          <div class="feature-grid">
+            <article class="feature-card"><h3>プロジェクト開発</h3><p>開発対象を登録し、AIによる作業計画を管理します。</p></article>
+            <article class="feature-card"><h3>コード編集</h3><p>ファイル管理・コード生成・変更履歴を扱う開発機能。</p></article>
+            <article class="feature-card"><h3>実行・プレビュー</h3><p>安全な環境での実行と動作確認を行う機能。</p></article>
+            <article class="feature-card"><h3>テスト・デバッグ</h3><p>テスト結果やエラーを分析し、修正案を作成します。</p></article>
           </div>
-          <div class="system-row">
-            <span>AI API接続</span>
-            <strong class="not-ready">未設定</strong>
-          </div>
-          <p class="muted small">
-            この段階では管理画面とデータベースのみが動作します。
-          </p>
+          <div class="notice">Studioの実行・編集機能は、実行環境とバックエンドを接続した後に有効化します。</div>
         </section>
-      </section>
+
+        <section class="view" id="researchView">
+          <div class="view-heading">
+            <div>
+              <h2>自律研究</h2>
+              <p>仮説・実験・検証・反証を管理する研究エンジン。</p>
+            </div>
+          </div>
+          <article class="panel">
+            <h3>研究テーマの登録</h3>
+            <form id="researchForm" class="form-grid">
+              <label class="full-width">
+                研究テーマ
+                <input id="researchTheme" maxlength="300" required placeholder="研究したいテーマ">
+              </label>
+              <label class="full-width">
+                研究目的・条件
+                <textarea id="researchDescription" rows="4" maxlength="10000" placeholder="目的、前提条件、検証したい内容"></textarea>
+              </label>
+              <div class="form-actions">
+                <button class="primary-button" type="submit">研究テーマを登録</button>
+              </div>
+            </form>
+          </article>
+          <article class="panel">
+            <h3>研究結果</h3>
+            <div id="researchResults" class="empty-state">研究エンジンは未接続です。</div>
+          </article>
+        </section>
+
+        <section class="view" id="memoryView">
+          <div class="view-heading"><div><h2>知識・記憶</h2><p>プロジェクト知識、成功例、失敗記録を管理します。</p></div></div>
+          <article class="panel"><h3>記憶データ</h3><div id="memoryList" class="empty-state">記憶エンジンは未接続です。</div></article>
+        </section>
+
+        <section class="view" id="assetsView">
+          <div class="view-heading"><div><h2>アセット管理</h2><p>画像・音声・モデルなどの素材を管理します。</p></div></div>
+          <article class="panel"><h3>アセット</h3><div id="assetList" class="empty-state">アセットエンジンは未接続です。</div></article>
+        </section>
+
+        <section class="view" id="pluginsView">
+          <div class="view-heading"><div><h2>プラグイン</h2><p>外部サービスや専門機能との接続を管理します。</p></div></div>
+          <article class="panel"><h3>プラグイン一覧</h3><div id="pluginList" class="empty-state">プラグインはまだ登録されていません。</div></article>
+        </section>
+
+        <section class="view" id="providersView">
+          <div class="view-heading"><div><h2>AIプロバイダー</h2><p>AIモデルとAPI接続を管理します。</p></div></div>
+          <article class="panel">
+            <h3>API設定</h3>
+            <p>APIキーはブラウザ側に直接保存せず、バックエンドの安全な環境変数で管理します。</p>
+            <div id="providerList" class="empty-state">AIプロバイダーは未接続です。</div>
+          </article>
+        </section>
+
+        <section class="view" id="securityView">
+          <div class="view-heading"><div><h2>セキュリティ</h2><p>権限・実行制限・安全管理。</p></div></div>
+          <article class="panel"><h3>安全管理</h3><div id="securityStatus" class="empty-state">安全管理機能は段階的に実装します。</div></article>
+        </section>
+
+        <section class="view" id="approvalsView">
+          <div class="view-heading"><div><h2>承認管理</h2><p>重要な変更や外部公開を確認します。</p></div></div>
+          <article class="panel"><h3>承認待ち</h3><div id="approvalList" class="empty-state">承認待ちの項目はありません。</div></article>
+        </section>
+
+        <section class="view" id="logsView">
+          <div class="view-heading"><div><h2>システムログ</h2><p>処理履歴とエラーを確認します。</p></div></div>
+          <article class="panel"><h3>ログ</h3><div id="logList" class="empty-state">ログはまだありません。</div></article>
+        </section>
+
+        <section class="view" id="settingsView">
+          <div class="view-heading"><div><h2>設定</h2><p>Autonomous Coreの基本設定。</p></div></div>
+          <article class="panel">
+            <h3>接続設定</h3>
+            <div class="settings-row"><span>データベース</span><span id="supabaseStatus">未接続</span></div>
+            <div class="settings-row"><span>自律実行エンジン</span><span>未接続</span></div>
+            <div class="settings-row"><span>AI API</span><span>未設定</span></div>
+          </article>
+        </section>
+
+      </div>
     </main>
-
-    <footer>
-      Autonomous Core · Initial Foundation
-    </footer>
   </div>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
