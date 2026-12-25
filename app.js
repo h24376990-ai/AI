@@ -1,141 +1,84 @@
 
-'use strict';
+"use strict";
 
-/* Autonomous Core - Initial Foundation
- * ブラウザでは Publishable Key のみを使用する。
- * Secret Key は絶対にここへ記載しない。
- */
+/* =========================================================
+   AUTONOMOUS CORE
+   Frontend Application
+   Version: 1.0
+   ========================================================= */
 
-const SUPABASE_URL = 'https://dknhnybkkygtbvvqtnap.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_01hTBJo_yHoQzFnGygDhYQ_P7IOYJ_g';
+/* ---------- 1. Supabase Configuration ---------- */
 
-const STATUS_LABELS = {
-  queued: '待機中',
-  running: '実行中',
-  paused: '一時停止',
-  completed: '完了',
-  cancelled: 'キャンセル'
+// Supabase Dashboard → Project Settings → API
+const SUPABASE_URL = "https://dknhnybkkygtbvvqtnap.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_01hTBJo_yHoQzFnGygDhYQ_P7IOYJ_g";
+
+const CONFIG = {
+  maxProjectName: 120,
+  maxTaskTitle: 200,
+  maxDescription: 10000,
+  taskLimit: 100
 };
 
-const EDITABLE_STATUSES = [
-  'queued',
-  'paused',
-  'completed',
-  'cancelled'
-];
+/* ---------- 2. Application State ---------- */
 
 const state = {
   supabase: null,
   user: null,
   projects: [],
   tasks: [],
-  loading: false,
-  toastTimer: null
+  initialized: false,
+  loading: false
 };
 
 const $ = (id) => document.getElementById(id);
 
-function setText(id, value) {
-  const element = $(id);
-  if (element) {
-    element.textContent = value == null ? '' : String(value);
-  }
-}
+/* ---------- 3. Utilities ---------- */
 
-function showMessage(id, message, isError = false) {
-  const element = $(id);
-  if (!element) return;
-
-  element.textContent = message || '';
-  element.classList.toggle('error', Boolean(isError));
-  element.classList.toggle(
-    'success',
-    Boolean(message) && !isError
-  );
-}
-
-function showToast(message, isError = false) {
-  const toast = $('toast');
+function showToast(message, type = "info") {
+  const toast = $("toast");
   if (!toast) return;
 
   toast.textContent = message;
-  toast.classList.toggle('error', Boolean(isError));
-  toast.classList.add('visible');
+  toast.dataset.type = type;
+  toast.classList.add("show");
 
-  if (state.toastTimer) {
-    window.clearTimeout(state.toastTimer);
-  }
-
-  state.toastTimer = window.setTimeout(() => {
-    toast.classList.remove('visible');
-  }, 3200);
+  window.clearTimeout(showToast.timer);
+  showToast.timer = window.setTimeout(() => {
+    toast.classList.remove("show");
+  }, 3500);
 }
 
-function setConnection(connected, message) {
-  const pill = $('connectionStatus');
+function setConnectionStatus(message, connected = false) {
+  const status = $("connectionStatus");
+  const systemLabel = $("systemLabel");
+  const dot = $("systemDot");
+  const supabaseStatus = $("supabaseStatus");
 
-  if (pill) {
-    pill.textContent =
-      message || (connected ? '接続済み' : '未接続');
+  if (status) status.textContent = message;
+  if (systemLabel) systemLabel.textContent = message;
+  if (supabaseStatus) supabaseStatus.textContent = message;
 
-    pill.classList.toggle('connected', Boolean(connected));
-    pill.classList.toggle('disconnected', !connected);
-  }
-
-  setText(
-    'supabaseStatus',
-    message || (connected ? '接続済み' : '未接続')
-  );
-}
-
-function setAuthView(isAuthenticated) {
-  const authView = $('authView');
-  const dashboardView = $('dashboardView');
-
-  if (authView) {
-    authView.hidden = Boolean(isAuthenticated);
-  }
-
-  if (dashboardView) {
-    dashboardView.hidden = !isAuthenticated;
-  }
-
-  if (isAuthenticated && state.user) {
-    setText('userEmail', state.user.email || 'ログイン中');
+  if (dot) {
+    dot.classList.toggle("connected", connected);
+    dot.classList.toggle("disconnected", !connected);
   }
 }
 
-function setBusy(button, busy, busyText) {
-  if (!button) return;
-
-  if (busy) {
-    button.dataset.originalText = button.textContent;
-    button.textContent = busyText || '処理中…';
-    button.disabled = true;
-  } else {
-    button.textContent =
-      button.dataset.originalText || button.textContent;
-
-    button.disabled = false;
-    delete button.dataset.originalText;
-  }
+function setRuntimeStatus(message) {
+  const element = $("runtimeStatus");
+  if (element) element.textContent = message;
 }
 
-function getErrorMessage(error) {
-  if (!error) {
-    return '不明なエラーが発生しました。';
-  }
-
-  return error.message || String(error);
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = String(value);
 }
 
 function createElement(tag, className, text) {
   const element = document.createElement(tag);
 
-  if (className) {
-    element.className = className;
-  }
-
+  if (className) element.className = className;
   if (text !== undefined && text !== null) {
     element.textContent = String(text);
   }
@@ -143,82 +86,59 @@ function createElement(tag, className, text) {
   return element;
 }
 
-function formatDate(value) {
-  if (!value) return '';
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-
-  return date.toLocaleString('ja-JP', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+function createEmptyState(message) {
+  return createElement("div", "empty-state", message);
 }
 
-/* Supabase設定確認 */
+function formatDate(value) {
+  if (!value) return "";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  return date.toLocaleString("ja-JP");
+}
+
+function getErrorMessage(error) {
+  if (!error) return "不明なエラーが発生しました。";
+  return error.message || String(error);
+}
+
+/* ---------- 4. Supabase Initialization ---------- */
 
 function validateConfiguration() {
   if (
-    !window.supabase ||
-    typeof window.supabase.createClient !== 'function'
+    !SUPABASE_URL ||
+    SUPABASE_URL.includes("YOUR_SUPABASE") ||
+    !SUPABASE_PUBLISHABLE_KEY ||
+    SUPABASE_PUBLISHABLE_KEY.includes("YOUR_SUPABASE")
   ) {
     throw new Error(
-      'Supabaseライブラリを読み込めません。ページを再読み込みしてください。'
+      "app.js内のSupabase URLとPublishable Keyを設定してください。"
     );
   }
 
-  const url = SUPABASE_URL.trim();
-  const key = SUPABASE_PUBLISHABLE_KEY.trim();
-
-  if (!url || url.includes('ここに')) {
+  if (!window.supabase || !window.supabase.createClient) {
     throw new Error(
-      'app.js の SUPABASE_URL に Supabase URL を設定してください。'
-    );
-  }
-
-  if (!key || key.includes('ここに')) {
-    throw new Error(
-      'app.js の SUPABASE_PUBLISHABLE_KEY に Publishable Key を設定してください。'
-    );
-  }
-
-  if (!/^https:\/\//i.test(url)) {
-    throw new Error(
-      'Supabase URL の形式を確認してください。'
-    );
-  }
-
-  if (!key.startsWith('sb_publishable_')) {
-    throw new Error(
-      'sb_publishable_ 形式の Publishable Key を設定してください。Secret Keyは使用できません。'
+      "Supabaseライブラリを読み込めませんでした。"
     );
   }
 }
-
-/* Supabase初期化 */
 
 async function initializeSupabase() {
   validateConfiguration();
 
   state.supabase = window.supabase.createClient(
-    SUPABASE_URL.trim(),
-    SUPABASE_PUBLISHABLE_KEY.trim(),
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY,
     {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true
+        detectSessionInUrl: false
       }
     }
   );
-
-  setConnection(false, '接続確認中');
 
   const { data, error } =
     await state.supabase.auth.getSession();
@@ -227,758 +147,567 @@ async function initializeSupabase() {
 
   if (data.session && data.session.user) {
     state.user = data.session.user;
-    setAuthView(true);
-    await loadDashboard();
   } else {
-    state.user = null;
-    setAuthView(false);
-    setConnection(true, '接続済み');
+    const result =
+      await state.supabase.auth.signInAnonymously();
+
+    if (result.error) throw result.error;
+
+    state.user = result.data.user;
   }
 
-  state.supabase.auth.onAuthStateChange(
-    (event, session) => {
-      if (event === 'SIGNED_OUT' || !session) {
-        state.user = null;
-        state.projects = [];
-        state.tasks = [];
+  if (!state.user) {
+    throw new Error("ユーザー情報を取得できませんでした。");
+  }
 
-        setAuthView(false);
-        clearDashboard();
-        setConnection(true, '接続済み');
-        return;
-      }
-
-      state.user = session.user;
-      setAuthView(true);
-
-      // 認証イベント内ではSupabase通信をawaitしない
-      if (
-        event === 'SIGNED_IN' ||
-        event === 'TOKEN_REFRESHED' ||
-        event === 'USER_UPDATED'
-      ) {
-        window.setTimeout(() => {
-          if (
-            state.user &&
-            state.user.id === session.user.id
-          ) {
-            loadDashboard().catch((error) => {
-              showToast(getErrorMessage(error), true);
-            });
-          }
-        }, 0);
-      }
-    }
-  );
+  state.initialized = true;
+  setConnectionStatus("データベース接続済み", true);
 }
 
-/* ダッシュボード初期化 */
+/* ---------- 5. Database Access ---------- */
 
-function clearDashboard() {
-  state.projects = [];
-  state.tasks = [];
+function getDatabase() {
+  if (!state.supabase || !state.user) {
+    throw new Error("データベースが初期化されていません。");
+  }
 
-  renderProjects();
-  renderTasks();
-  updateStats();
-  populateTaskProjectSelect();
+  return state.supabase;
 }
 
-/* ログイン */
+async function loadProjects() {
+  const db = getDatabase();
 
-async function handleLogin(event) {
-  event.preventDefault();
+  const { data, error } = await db
+    .from("projects")
+    .select("*")
+    .eq("owner_id", state.user.id)
+    .order("created_at", { ascending: false });
 
-  if (!state.supabase) {
-    return showMessage(
-      'authMessage',
-      'Supabaseが初期化されていません。',
-      true
-    );
-  }
+  if (error) throw error;
 
-  const email = $('email')?.value.trim();
-  const password = $('password')?.value;
-  const button = $('loginButton');
-
-  if (!email || !password) {
-    return showMessage(
-      'authMessage',
-      'メールアドレスとパスワードを入力してください。',
-      true
-    );
-  }
-
-  setBusy(button, true, 'ログイン中…');
-  showMessage('authMessage', '');
-
-  try {
-    const { data, error } =
-      await state.supabase.auth.signInWithPassword({
-        email,
-        password
-      });
-
-    if (error) throw error;
-
-    state.user = data.user;
-    setAuthView(true);
-
-    await loadDashboard();
-
-    showToast('ログインしました。');
-  } catch (error) {
-    showMessage(
-      'authMessage',
-      `ログインできませんでした：${getErrorMessage(error)}`,
-      true
-    );
-  } finally {
-    setBusy(button, false);
-  }
+  state.projects = data || [];
 }
 
-/* 新規登録 */
+async function loadTasks() {
+  const db = getDatabase();
 
-async function handleSignup() {
-  if (!state.supabase) {
-    return showMessage(
-      'authMessage',
-      'Supabaseが初期化されていません。',
-      true
-    );
-  }
+  const { data, error } = await db
+    .from("tasks")
+    .select("*")
+    .eq("owner_id", state.user.id)
+    .order("created_at", { ascending: false })
+    .limit(CONFIG.taskLimit);
 
-  const email = $('email')?.value.trim();
-  const password = $('password')?.value;
-  const button = $('signupButton');
+  if (error) throw error;
 
-  if (!email || !password) {
-    return showMessage(
-      'authMessage',
-      'メールアドレスと6文字以上のパスワードを入力してください。',
-      true
-    );
-  }
-
-  if (password.length < 6) {
-    return showMessage(
-      'authMessage',
-      'パスワードは6文字以上にしてください。',
-      true
-    );
-  }
-
-  setBusy(button, true, '作成中…');
-  showMessage('authMessage', '');
-
-  try {
-    const { data, error } =
-      await state.supabase.auth.signUp({
-        email,
-        password
-      });
-
-    if (error) throw error;
-
-    if (data.session && data.user) {
-      state.user = data.user;
-      setAuthView(true);
-
-      await loadDashboard();
-
-      showToast('アカウントを作成しました。');
-    } else {
-      showMessage(
-        'authMessage',
-        '確認メールを送信しました。メール内のリンクから登録を完了してください。'
-      );
-    }
-  } catch (error) {
-    showMessage(
-      'authMessage',
-      `アカウントを作成できませんでした：${getErrorMessage(error)}`,
-      true
-    );
-  } finally {
-    setBusy(button, false);
-  }
+  state.tasks = data || [];
 }
 
-/* ログアウト */
-
-async function handleLogout() {
-  if (!state.supabase) return;
-
-  const button = $('logoutButton');
-
-  setBusy(button, true, 'ログアウト中…');
-
-  try {
-    const { error } =
-      await state.supabase.auth.signOut();
-
-    if (error) throw error;
-
-    state.user = null;
-
-    clearDashboard();
-    setAuthView(false);
-
-    showToast('ログアウトしました。');
-  } catch (error) {
-    showToast(
-      `ログアウトできませんでした：${getErrorMessage(error)}`,
-      true
-    );
-  } finally {
-    setBusy(button, false);
-  }
-}
-
-/* プロジェクト・タスク取得 */
-
-async function loadDashboard() {
-  if (
-    !state.supabase ||
-    !state.user ||
-    state.loading
-  ) {
-    return;
-  }
+async function loadAllData() {
+  if (state.loading) return;
 
   state.loading = true;
 
-  setConnection(true, '接続済み');
-
-  const projectList = $('projectList');
-  const taskList = $('taskList');
-
-  if (projectList) {
-    projectList.replaceChildren(
-      createElement('p', 'muted', '読み込み中…')
-    );
-  }
-
-  if (taskList) {
-    taskList.replaceChildren(
-      createElement('p', 'muted', '読み込み中…')
-    );
-  }
-
   try {
-    const [projectsResult, tasksResult] =
-      await Promise.all([
-        state.supabase
-          .from('projects')
-          .select('id, name, type, created_at')
-          .order('created_at', { ascending: false }),
+    await Promise.all([
+      loadProjects(),
+      loadTasks()
+    ]);
 
-        state.supabase
-          .from('tasks')
-          .select(
-            'id, project_id, title, description, status, priority, created_at, updated_at'
-          )
-          .order('created_at', { ascending: false })
-      ]);
-
-    if (projectsResult.error) {
-      throw projectsResult.error;
-    }
-
-    if (tasksResult.error) {
-      throw tasksResult.error;
-    }
-
-    state.projects = projectsResult.data || [];
-    state.tasks = tasksResult.data || [];
-
-    renderProjects();
-    renderTasks();
-    populateTaskProjectSelect();
-    updateStats();
-
-    setConnection(true, '接続済み');
+    renderAll();
   } catch (error) {
-    setConnection(false, 'データ取得エラー');
-
-    if (projectList) {
-      projectList.replaceChildren(
-        createElement(
-          'p',
-          'message error',
-          `プロジェクト取得エラー：${getErrorMessage(error)}`
-        )
-      );
-    }
-
-    if (taskList) {
-      taskList.replaceChildren(
-        createElement(
-          'p',
-          'message error',
-          'タスクを取得できませんでした。'
-        )
-      );
-    }
-
-    throw error;
+    console.error("Data loading error:", error);
+    showToast(
+      "データ取得に失敗しました: " + getErrorMessage(error),
+      "error"
+    );
   } finally {
     state.loading = false;
   }
 }
 
-/* プロジェクト追加 */
+/* ---------- 6. Project Management ---------- */
 
-async function handleCreateProject(event) {
+async function createProject(event) {
   event.preventDefault();
 
-  if (!state.supabase || !state.user) {
-    return showToast('ログインしてください。', true);
-  }
+  const name = $("projectName")?.value.trim();
+  const type = $("projectType")?.value || "general";
 
-  const name = $('projectName')?.value.trim();
-  const type = $('projectType')?.value || 'general';
-
-  const button = $('projectForm')
-    ?.querySelector('button[type="submit"]');
-
-  if (!name) return;
-
-  setBusy(button, true, '追加中…');
-
-  try {
-    const { error } =
-      await state.supabase
-        .from('projects')
-        .insert({
-          owner_id: state.user.id,
-          name,
-          type
-        });
-
-    if (error) throw error;
-
-    $('projectForm').reset();
-
-    await loadDashboard();
-
-    showToast('プロジェクトを追加しました。');
-  } catch (error) {
-    showToast(
-      `プロジェクトを追加できませんでした：${getErrorMessage(error)}`,
-      true
-    );
-  } finally {
-    setBusy(button, false);
-  }
-}
-
-/* タスク追加 */
-
-async function handleCreateTask(event) {
-  event.preventDefault();
-
-  if (!state.supabase || !state.user) {
-    return showToast('ログインしてください。', true);
-  }
-
-  const title = $('taskTitle')?.value.trim();
-  const projectId = $('taskProject')?.value || null;
-  const priority = Number(
-    $('taskPriority')?.value || 5
-  );
-  const description =
-    $('taskDescription')?.value.trim() || null;
-
-  const button = $('taskForm')
-    ?.querySelector('button[type="submit"]');
-
-  if (!title) return;
-
-  setBusy(button, true, '追加中…');
-
-  try {
-    const task = {
-      owner_id: state.user.id,
-      project_id: projectId,
-      title,
-      description,
-      priority,
-      status: 'queued'
-    };
-
-    const { error } =
-      await state.supabase
-        .from('tasks')
-        .insert(task);
-
-    if (error) throw error;
-
-    $('taskForm').reset();
-
-    await loadDashboard();
-
-    showToast('タスクを追加しました。');
-  } catch (error) {
-    showToast(
-      `タスクを追加できませんでした：${getErrorMessage(error)}`,
-      true
-    );
-  } finally {
-    setBusy(button, false);
-  }
-}
-
-/* プロジェクト表示 */
-
-function renderProjects() {
-  const container = $('projectList');
-  if (!container) return;
-
-  container.replaceChildren();
-
-  if (!state.projects.length) {
-    container.append(
-      createElement(
-        'p',
-        'muted',
-        'まだプロジェクトがありません。'
-      )
-    );
+  if (!name) {
+    showToast("プロジェクト名を入力してください。", "error");
     return;
   }
 
-  for (const project of state.projects) {
-    const card = createElement('article', 'project-item');
-    const info = createElement('div', 'item-main');
-
-    info.append(
-      createElement(
-        'strong',
-        'item-title',
-        project.name
-      ),
-      createElement(
-        'span',
-        'item-meta',
-        `${project.type || 'general'} · ${formatDate(project.created_at)}`
-      )
-    );
-
-    card.append(info);
-    container.append(card);
-  }
-}
-
-/* タスク表示 */
-
-function renderTasks() {
-  const container = $('taskList');
-  if (!container) return;
-
-  container.replaceChildren();
-
-  if (!state.tasks.length) {
-    container.append(
-      createElement(
-        'p',
-        'muted',
-        'まだタスクがありません。'
-      )
-    );
+  if (name.length > CONFIG.maxProjectName) {
+    showToast("プロジェクト名が長すぎます。", "error");
     return;
   }
 
-  const projectNames = new Map(
-    state.projects.map((project) => [
-      project.id,
-      project.name
-    ])
-  );
+  try {
+    const db = getDatabase();
 
-  for (const task of state.tasks) {
-    const card = createElement('article', 'task-item');
-    const info = createElement('div', 'item-main');
+    const { error } = await db
+      .from("projects")
+      .insert({
+        owner_id: state.user.id,
+        name,
+        type
+      });
 
-    const title = createElement(
-      'strong',
-      'item-title',
-      task.title
+    if (error) throw error;
+
+    $("projectForm").reset();
+
+    await loadProjects();
+    renderAll();
+
+    showToast("プロジェクトを作成しました。", "success");
+  } catch (error) {
+    console.error("Project creation error:", error);
+    showToast(
+      "作成に失敗しました: " + getErrorMessage(error),
+      "error"
     );
-
-    const details = [];
-
-    if (
-      task.project_id &&
-      projectNames.has(task.project_id)
-    ) {
-      details.push(projectNames.get(task.project_id));
-    }
-
-    details.push(
-      `優先度 ${Number(task.priority ?? 5)}`
-    );
-
-    if (task.created_at) {
-      details.push(formatDate(task.created_at));
-    }
-
-    info.append(
-      title,
-      createElement(
-        'span',
-        'item-meta',
-        details.join(' · ')
-      )
-    );
-
-    if (task.description) {
-      info.append(
-        createElement(
-          'p',
-          'task-description',
-          task.description
-        )
-      );
-    }
-
-    const controls = createElement(
-      'div',
-      'task-controls'
-    );
-
-    const status = createElement(
-      'select',
-      'task-status'
-    );
-
-    status.setAttribute(
-      'aria-label',
-      `${task.title} の状態`
-    );
-
-    const allowedStatuses =
-      task.status === 'running'
-        ? ['running', ...EDITABLE_STATUSES]
-        : EDITABLE_STATUSES;
-
-    for (const value of allowedStatuses) {
-      const option = document.createElement('option');
-
-      option.value = value;
-      option.textContent =
-        STATUS_LABELS[value] || value;
-
-      status.append(option);
-    }
-
-    status.value = allowedStatuses.includes(task.status)
-      ? task.status
-      : 'queued';
-
-    status.addEventListener('change', () => {
-      updateTaskStatus(
-        task.id,
-        status.value,
-        status
-      );
-    });
-
-    controls.append(status);
-    card.append(info, controls);
-    container.append(card);
   }
 }
 
-/* タスク用プロジェクト選択欄 */
+/* ---------- 7. Task Management ---------- */
 
-function populateTaskProjectSelect() {
-  const select = $('taskProject');
-  if (!select) return;
+async function createTask(event) {
+  event.preventDefault();
 
-  const selectedValue = select.value;
+  const title = $("taskTitle")?.value.trim();
+  const projectId = $("taskProject")?.value || null;
+  const priority = $("taskPriority")?.value || "normal";
+  const description = $("taskDescription")?.value.trim() || "";
 
-  select.replaceChildren();
+  if (!title) {
+    showToast("タスク名を入力してください。", "error");
+    return;
+  }
 
-  const noProject = document.createElement('option');
+  if (title.length > CONFIG.maxTaskTitle) {
+    showToast("タスク名が長すぎます。", "error");
+    return;
+  }
 
-  noProject.value = '';
-  noProject.textContent = 'プロジェクトなし';
-
-  select.append(noProject);
-
-  for (const project of state.projects) {
-    const option = document.createElement('option');
-
-    option.value = project.id;
-    option.textContent = project.name;
-
-    select.append(option);
+  if (description.length > CONFIG.maxDescription) {
+    showToast("説明文が長すぎます。", "error");
+    return;
   }
 
   if (
-    state.projects.some(
-      (project) => project.id === selectedValue
-    )
+    projectId &&
+    !state.projects.some((project) => project.id === projectId)
   ) {
-    select.value = selectedValue;
-  }
-}
-
-/* 統計更新 */
-
-function updateStats() {
-  setText('projectCount', state.projects.length);
-  setText('taskCount', state.tasks.length);
-
-  setText(
-    'runningCount',
-    state.tasks.filter(
-      (task) => task.status === 'running'
-    ).length
-  );
-
-  setText(
-    'completedCount',
-    state.tasks.filter(
-      (task) => task.status === 'completed'
-    ).length
-  );
-}
-
-/* タスク状態変更 */
-
-async function updateTaskStatus(
-  taskId,
-  newStatus,
-  selectElement
-) {
-  if (!EDITABLE_STATUSES.includes(newStatus)) {
+    showToast("選択したプロジェクトが見つかりません。", "error");
     return;
   }
 
-  const task = state.tasks.find(
-    (item) => item.id === taskId
-  );
-
-  if (!task || !state.supabase) return;
-
-  const previousStatus = task.status;
-
-  if (selectElement) {
-    selectElement.disabled = true;
-  }
-
   try {
-    const { error } =
-      await state.supabase
-        .from('tasks')
-        .update({ status: newStatus })
-        .eq('id', taskId);
+    const db = getDatabase();
+
+    const { error } = await db
+      .from("tasks")
+      .insert({
+        owner_id: state.user.id,
+        project_id: projectId,
+        title,
+        description,
+        priority,
+        status: "pending"
+      });
 
     if (error) throw error;
 
-    task.status = newStatus;
+    $("taskForm").reset();
 
-    updateStats();
+    await loadTasks();
+    renderAll();
 
-    if (selectElement) {
-      selectElement.value = newStatus;
-    }
-
-    showToast('タスクの状態を更新しました。');
+    showToast("タスクを登録しました。", "success");
   } catch (error) {
-    if (selectElement) {
-      selectElement.value = previousStatus;
-    }
-
+    console.error("Task creation error:", error);
     showToast(
-      `状態を更新できませんでした：${getErrorMessage(error)}`,
-      true
+      "登録に失敗しました: " + getErrorMessage(error),
+      "error"
     );
-  } finally {
-    if (selectElement) {
-      selectElement.disabled = false;
+  }
+}
+
+async function updateTaskStatus(taskId, newStatus) {
+  const allowedStatuses = [
+    "pending",
+    "running",
+    "completed",
+    "failed",
+    "cancelled"
+  ];
+
+  if (!allowedStatuses.includes(newStatus)) {
+    showToast("不正なステータスです。", "error");
+    return;
+  }
+
+  try {
+    const db = getDatabase();
+
+    const { error } = await db
+      .from("tasks")
+      .update({ status: newStatus })
+      .eq("id", taskId)
+      .eq("owner_id", state.user.id);
+
+    if (error) throw error;
+
+    await loadTasks();
+    renderAll();
+
+    showToast("タスク状態を更新しました。", "success");
+  } catch (error) {
+    console.error("Task update error:", error);
+    showToast(
+      "更新に失敗しました: " + getErrorMessage(error),
+      "error"
+    );
+  }
+}
+
+/* ---------- 8. Rendering: Projects ---------- */
+
+function renderProjects() {
+  const container = $("projectList");
+  const taskProject = $("taskProject");
+
+  if (!container || !taskProject) return;
+
+  container.replaceChildren();
+
+  taskProject.replaceChildren();
+
+  const defaultOption = createElement(
+    "option",
+    "",
+    "プロジェクトを選択"
+  );
+  defaultOption.value = "";
+  taskProject.appendChild(defaultOption);
+
+  if (state.projects.length === 0) {
+    container.appendChild(
+      createEmptyState("プロジェクトはまだありません。")
+    );
+    return;
+  }
+
+  state.projects.forEach((project) => {
+    const option = createElement(
+      "option",
+      "",
+      project.name || "名称未設定"
+    );
+    option.value = project.id;
+    taskProject.appendChild(option);
+
+    const card = createElement("div", "project-item");
+
+    const info = createElement("div", "item-main");
+    info.appendChild(
+      createElement("strong", "item-title", project.name || "名称未設定")
+    );
+    info.appendChild(
+      createElement("span", "item-meta", project.type || "general")
+    );
+
+    const date = createElement(
+      "span",
+      "item-date",
+      formatDate(project.created_at)
+    );
+
+    card.append(info, date);
+    container.appendChild(card);
+  });
+}
+
+/* ---------- 9. Rendering: Tasks ---------- */
+
+function getProjectName(projectId) {
+  const project = state.projects.find(
+    (item) => item.id === projectId
+  );
+
+  return project ? project.name : "未分類";
+}
+
+function getStatusLabel(status) {
+  const labels = {
+    pending: "待機中",
+    running: "実行中",
+    completed: "完了",
+    failed: "失敗",
+    cancelled: "キャンセル"
+  };
+
+  return labels[status] || status || "不明";
+}
+
+function renderTaskItem(task, compact = false) {
+  const card = createElement("div", "task-item");
+
+  const main = createElement("div", "item-main");
+
+  main.appendChild(
+    createElement("strong", "item-title", task.title || "名称未設定")
+  );
+
+  const projectName = getProjectName(task.project_id);
+
+  main.appendChild(
+    createElement(
+      "span",
+      "item-meta",
+      `${projectName} · 優先度: ${task.priority || "normal"}`
+    )
+  );
+
+  if (task.description && !compact) {
+    main.appendChild(
+      createElement("p", "item-description", task.description)
+    );
+  }
+
+  const controls = createElement("div", "task-controls");
+
+  const status = createElement(
+    "span",
+    `status-label status-${task.status || "pending"}`,
+    getStatusLabel(task.status)
+  );
+
+  controls.appendChild(status);
+
+  if (!compact) {
+    const select = document.createElement("select");
+    select.className = "status-select";
+    select.setAttribute("aria-label", "タスク状態");
+
+    const statuses = [
+      ["pending", "待機中"],
+      ["running", "実行中"],
+      ["completed", "完了"],
+      ["failed", "失敗"],
+      ["cancelled", "キャンセル"]
+    ];
+
+    statuses.forEach(([value, label]) => {
+      const option = createElement("option", "", label);
+      option.value = value;
+      option.selected = task.status === value;
+      select.appendChild(option);
+    });
+
+    select.addEventListener("change", () => {
+      updateTaskStatus(task.id, select.value);
+    });
+
+    controls.appendChild(select);
+  }
+
+  card.append(main, controls);
+
+  return card;
+}
+
+function renderTasks() {
+  const container = $("taskList");
+  const dashboard = $("dashboardTaskList");
+
+  if (container) {
+    container.replaceChildren();
+
+    if (state.tasks.length === 0) {
+      container.appendChild(
+        createEmptyState("タスクはまだありません。")
+      );
+    } else {
+      state.tasks.forEach((task) => {
+        container.appendChild(renderTaskItem(task));
+      });
+    }
+  }
+
+  if (dashboard) {
+    dashboard.replaceChildren();
+
+    if (state.tasks.length === 0) {
+      dashboard.appendChild(
+        createEmptyState("タスクはまだありません。")
+      );
+    } else {
+      state.tasks.slice(0, 5).forEach((task) => {
+        dashboard.appendChild(renderTaskItem(task, true));
+      });
     }
   }
 }
 
-/* イベント登録 */
+/* ---------- 10. Dashboard ---------- */
 
-function bindEvents() {
-  $('authForm')?.addEventListener(
-    'submit',
-    handleLogin
-  );
+function renderDashboard() {
+  const projectCount = state.projects.length;
+  const taskCount = state.tasks.length;
 
-  $('signupButton')?.addEventListener(
-    'click',
-    handleSignup
-  );
+  const runningCount = state.tasks.filter(
+    (task) => task.status === "running"
+  ).length;
 
-  $('logoutButton')?.addEventListener(
-    'click',
-    handleLogout
-  );
+  const completedCount = state.tasks.filter(
+    (task) => task.status === "completed"
+  ).length;
 
-  $('projectForm')?.addEventListener(
-    'submit',
-    handleCreateProject
-  );
-
-  $('taskForm')?.addEventListener(
-    'submit',
-    handleCreateTask
-  );
-
-  $('refreshButton')?.addEventListener(
-    'click',
-    async () => {
-      const button = $('refreshButton');
-
-      setBusy(button, true, '更新中…');
-
-      try {
-        await loadDashboard();
-        showToast('最新の情報に更新しました。');
-      } catch (error) {
-        showToast(
-          `更新できませんでした：${getErrorMessage(error)}`,
-          true
-        );
-      } finally {
-        setBusy(button, false);
-      }
-    }
-  );
+  setText("projectCount", projectCount);
+  setText("taskCount", taskCount);
+  setText("runningCount", runningCount);
+  setText("completedCount", completedCount);
 }
 
-/* 起動 */
+/* ---------- 11. Navigation ---------- */
 
-async function startApp() {
-  bindEvents();
+const VIEW_NAMES = {
+  dashboard: ["dashboardView", "ダッシュボード", "DASHBOARD"],
+  projects: ["projectsView", "プロジェクト", "PROJECTS"],
+  tasks: ["tasksView", "タスク管理", "TASKS"],
+  studio: ["studioView", "Core Studio", "CORE STUDIO"],
+  research: ["researchView", "自律研究", "RESEARCH"],
+  memory: ["memoryView", "知識・記憶", "MEMORY"],
+  assets: ["assetsView", "アセット管理", "ASSETS"],
+  plugins: ["pluginsView", "プラグイン", "PLUGINS"],
+  providers: ["providersView", "AIプロバイダー", "PROVIDERS"],
+  security: ["securityView", "セキュリティ", "SECURITY"],
+  approvals: ["approvalsView", "承認管理", "APPROVALS"],
+  logs: ["logsView", "システムログ", "LOGS"],
+  settings: ["settingsView", "設定", "SETTINGS"]
+};
+
+function navigateTo(viewName) {
+  const config = VIEW_NAMES[viewName];
+  if (!config) return;
+
+  document.querySelectorAll(".view").forEach((view) => {
+    view.classList.remove("active");
+  });
+
+  const target = $(config[0]);
+  if (target) target.classList.add("active");
+
+  document.querySelectorAll(".nav-item").forEach((item) => {
+    item.classList.toggle(
+      "active",
+      item.dataset.view === viewName
+    );
+  });
+
+  setText("pageTitle", config[1]);
+  setText("currentSection", config[2]);
+
+  $("sidebar")?.classList.remove("mobile-open");
+}
+
+/* ---------- 12. Event Listeners ---------- */
+
+function setupNavigation() {
+  document.querySelectorAll("[data-view]").forEach((element) => {
+    element.addEventListener("click", () => {
+      navigateTo(element.dataset.view);
+    });
+  });
+
+  $("mobileMenu")?.addEventListener("click", () => {
+    $("sidebar")?.classList.toggle("mobile-open");
+  });
+}
+
+function setupForms() {
+  $("projectForm")?.addEventListener("submit", createProject);
+  $("taskForm")?.addEventListener("submit", createTask);
+
+  $("researchForm")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+
+    showToast(
+      "研究エンジンはまだ接続されていません。現在は登録処理を行いません。",
+      "info"
+    );
+  });
+}
+
+function setupRefresh() {
+  $("refreshButton")?.addEventListener("click", async () => {
+    await loadAllData();
+    showToast("データを更新しました。", "success");
+  });
+}
+
+/* ---------- 13. Render All ---------- */
+
+function renderAll() {
+  renderProjects();
+  renderTasks();
+  renderDashboard();
+}
+
+/* ---------- 14. Error Handling ---------- */
+
+function showFatalError(error) {
+  console.error("Autonomous Core initialization error:", error);
+
+  setConnectionStatus("接続エラー", false);
+  setRuntimeStatus("RUNTIME: ERROR");
+
+  showToast(
+    "初期化に失敗しました: " + getErrorMessage(error),
+    "error"
+  );
+
+  const statusList = $("engineStatusList");
+
+  if (statusList) {
+    statusList.replaceChildren(
+      createElement(
+        "div",
+        "engine-row",
+        "データベース接続を確認してください。"
+      )
+    );
+  }
+}
+
+/* ---------- 15. Application Startup ---------- */
+
+async function startApplication() {
+  setupNavigation();
+  setupForms();
+  setupRefresh();
+
+  setConnectionStatus("接続確認中", false);
+  setRuntimeStatus("RUNTIME: STANDBY");
 
   try {
     await initializeSupabase();
+    await loadAllData();
+
+    setRuntimeStatus("RUNTIME: FOUNDATION READY");
+
+    showToast(
+      "Autonomous Coreの基礎画面を起動しました。",
+      "success"
+    );
+
   } catch (error) {
-    setConnection(false, '接続できません');
-
-    showMessage(
-      'authMessage',
-      getErrorMessage(error),
-      true
-    );
-
-    console.error(
-      '[Autonomous Core] Initialization failed:',
-      error
-    );
+    showFatalError(error);
   }
 }
 
-document.addEventListener(
-  'DOMContentLoaded',
-  startApp,
-  { once: true }
-);
+document.addEventListener("DOMContentLoaded", startApplication);
