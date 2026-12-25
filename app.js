@@ -107,6 +107,39 @@ function getErrorMessage(error) {
   return error.message || String(error);
 }
 
+/*
+ * DBのtasks.priorityはinteger（1〜10）。
+ * HTML側が high / normal / low などの文字列を返しても、
+ * DBへ保存する前に必ず整数へ変換する。
+ */
+function normalizeTaskPriority(value) {
+  const raw = String(value ?? "normal").trim().toLowerCase();
+
+  const namedPriorities = {
+    low: 1,
+    "低": 1,
+    normal: 5,
+    medium: 5,
+    "中": 5,
+    high: 10,
+    "高": 10,
+    urgent: 10,
+    critical: 10
+  };
+
+  if (Object.prototype.hasOwnProperty.call(namedPriorities, raw)) {
+    return namedPriorities[raw];
+  }
+
+  const numeric = Number(raw);
+
+  if (Number.isInteger(numeric) && numeric >= 1 && numeric <= 10) {
+    return numeric;
+  }
+
+  throw new Error("優先度は1〜10、または low / normal / high で指定してください。");
+}
+
 /* ---------- 4. Supabase Configuration ---------- */
 
 function validateConfiguration() {
@@ -911,8 +944,16 @@ async function createTask(event) {
   const projectId =
     $("taskProject")?.value || null;
 
-  const priority =
-    $("taskPriority")?.value || "normal";
+  let priority;
+
+  try {
+    priority = normalizeTaskPriority(
+      $("taskPriority")?.value || "normal"
+    );
+  } catch (error) {
+    showToast(getErrorMessage(error), "error");
+    return;
+  }
 
   const description =
     $("taskDescription")?.value.trim() || "";
@@ -970,7 +1011,7 @@ async function createTask(event) {
         title,
         description,
         priority,
-        status: "pending"
+        status: "queued"
       });
 
     if (error) throw error;
@@ -1005,8 +1046,9 @@ async function createTask(event) {
 
 async function updateTaskStatus(taskId, newStatus) {
   const allowedStatuses = [
-    "pending",
+    "queued",
     "running",
+    "paused",
     "completed",
     "failed",
     "cancelled"
@@ -1156,8 +1198,10 @@ function getProjectName(projectId) {
 
 function getStatusLabel(status) {
   const labels = {
+    queued: "待機中",
     pending: "待機中",
     running: "実行中",
+    paused: "一時停止",
     completed: "完了",
     failed: "失敗",
     cancelled: "キャンセル"
@@ -1192,7 +1236,7 @@ function renderTaskItem(task, compact = false) {
     createElement(
       "span",
       "item-meta",
-      `${projectName} · 優先度: ${task.priority || "normal"}`
+      `${projectName} · 優先度: ${task.priority ?? "未設定"}`
     )
   );
 
@@ -1214,7 +1258,7 @@ function renderTaskItem(task, compact = false) {
 
   const status = createElement(
     "span",
-    `status-label status-${task.status || "pending"}`,
+    `status-label status-${task.status === "queued" ? "pending" : (task.status || "pending")}`,
     getStatusLabel(task.status)
   );
 
@@ -1232,8 +1276,9 @@ function renderTaskItem(task, compact = false) {
     );
 
     const statuses = [
-      ["pending", "待機中"],
+      ["queued", "待機中"],
       ["running", "実行中"],
+      ["paused", "一時停止"],
       ["completed", "完了"],
       ["failed", "失敗"],
       ["cancelled", "キャンセル"]
@@ -1250,7 +1295,7 @@ function renderTaskItem(task, compact = false) {
       option.value = value;
 
       option.selected =
-        task.status === value;
+        (task.status === "pending" ? "queued" : task.status) === value;
 
       select.appendChild(option);
     });
