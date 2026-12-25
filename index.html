@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10131c">
+  <title>Autonomous Core</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">AC</div>
+        <div>
+          <strong>Autonomous Core</strong>
+          <small>Autonomous Intelligence Platform</small>
+        </div>
+      </div>
+      <div id="connectionStatus" class="status-pill">未接続</div>
+    </header>
+
+    <main>
+      <section id="authView" class="auth-section">
+        <div class="auth-card">
+          <div class="eyebrow">AUTONOMOUS CORE</div>
+          <h1>自律型AI基盤</h1>
+          <p class="muted">アカウントにログインして管理画面を開きます。</p>
+
+          <form id="authForm">
+            <label for="email">メールアドレス</label>
+            <input id="email" type="email" autocomplete="email"
+              placeholder="name@example.com" required>
+
+            <label for="password">パスワード</label>
+            <input id="password" type="password"
+              autocomplete="current-password" minlength="6"
+              placeholder="6文字以上" required>
+
+            <button id="loginButton" class="primary-button" type="submit">
+              ログイン
+            </button>
+          </form>
+
+          <button id="signupButton" class="secondary-button" type="button">
+            新規アカウント作成
+          </button>
+          <p id="authMessage" class="message" role="status"></p>
+        </div>
+      </section>
+
+      <section id="dashboardView" hidden>
+        <div class="welcome-row">
+          <div>
+            <div class="eyebrow">CONTROL CENTER</div>
+            <h1>ダッシュボード</h1>
+            <p id="userEmail" class="muted"></p>
+          </div>
+          <button id="logoutButton" class="secondary-button" type="button">
+            ログアウト
+          </button>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card">
+            <span>プロジェクト</span>
+            <strong id="projectCount">0</strong>
+          </article>
+          <article class="stat-card">
+            <span>タスク合計</span>
+            <strong id="taskCount">0</strong>
+          </article>
+          <article class="stat-card">
+            <span>実行中</span>
+            <strong id="runningCount">0</strong>
+          </article>
+          <article class="stat-card">
+            <span>完了</span>
+            <strong id="completedCount">0</strong>
+          </article>
+        </div>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <div class="eyebrow">PROJECT MANAGEMENT</div>
+              <h2>プロジェクト</h2>
+            </div>
+          </div>
+
+          <form id="projectForm" class="inline-form">
+            <input id="projectName" type="text"
+              placeholder="プロジェクト名" maxlength="100" required>
+            <select id="projectType">
+              <option value="general">一般</option>
+              <option value="website">Webサイト</option>
+              <option value="game">ゲーム</option>
+              <option value="research">研究</option>
+              <option value="software">ソフトウェア</option>
+            </select>
+            <button class="primary-button" type="submit">追加</button>
+          </form>
+
+          <div id="projectList" class="project-list">
+            <p class="muted">プロジェクトを読み込みます。</p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <div class="eyebrow">TASK MANAGEMENT</div>
+              <h2>タスク</h2>
+            </div>
+            <button id="refreshButton" class="secondary-button" type="button">
+              更新
+            </button>
+          </div>
+
+          <form id="taskForm" class="task-form">
+            <input id="taskTitle" type="text"
+              placeholder="タスク名" maxlength="200" required>
+            <select id="taskProject">
+              <option value="">プロジェクトなし</option>
+            </select>
+            <select id="taskPriority">
+              <option value="5">優先度：通常</option>
+              <option value="10">優先度：最高</option>
+              <option value="8">優先度：高</option>
+              <option value="3">優先度：低</option>
+              <option value="1">優先度：最低</option>
+            </select>
+            <textarea id="taskDescription"
+              placeholder="タスクの説明（任意）" rows="3"></textarea>
+            <button class="primary-button" type="submit">タスクを追加</button>
+          </form>
+
+          <div id="taskList" class="task-list">
+            <p class="muted">タスクを読み込みます。</p>
+          </div>
+        </section>
+
+        <section class="panel system-panel">
+          <div class="eyebrow">SYSTEM STATUS</div>
+          <h2>システム状態</h2>
+          <div class="system-row">
+            <span>Supabase接続</span>
+            <strong id="supabaseStatus">確認中</strong>
+          </div>
+          <div class="system-row">
+            <span>自律実行エンジン</span>
+            <strong class="not-ready">未実装</strong>
+          </div>
+          <div class="system-row">
+            <span>AI API接続</span>
+            <strong class="not-ready">未設定</strong>
+          </div>
+          <p class="muted small">
+            この段階では管理画面とデータベースのみが動作します。
+          </p>
+        </section>
+      </section>
+    </main>
+
+    <footer>
+      Autonomous Core · Initial Foundation
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
