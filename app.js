@@ -1,12 +1,14 @@
+
 "use strict";
 
 /* =========================================================
    AUTONOMOUS CORE
    Frontend Application
-   Version: 2.0
+   Version: 2.1
+   Research Engine Integration
    ========================================================= */
 
-/* ---------- 1. Supabase Configuration ---------- */
+/* ---------- 1. Configuration ---------- */
 
 const SUPABASE_URL = "https://dknhnybkkygtbvvqtnap.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_01hTBJo_yHoQzFnGygDhYQ_P7IOYJ_g";
@@ -16,23 +18,43 @@ const CONFIG = {
   maxTaskTitle: 200,
   maxDescription: 10000,
   taskLimit: 100,
-  researchPrefix: "[研究] "
+  researchResultLimit: 100,
+  researchPrefix: "[研究] ",
+  researchEndpoint: "/functions/v1/core-engine"
 };
 
-/* ---------- 2. Application State ---------- */
+const AUTH_CONFIG = {
+  usernameMin: 3,
+  usernameMax: 24,
+  passwordMin: 8,
+  emailDomain: "@login.autonomous-core.invalid"
+};
+
+/* ---------- 2. State ---------- */
 
 const state = {
   supabase: null,
   user: null,
   projects: [],
   tasks: [],
+  researchResults: [],
   initialized: false,
   loading: false,
   activeResearchId: null,
-  activeCenter: null
+  activeCenter: null,
+  researchRunningTaskIds: new Set()
 };
 
 const $ = (id) => document.getElementById(id);
+
+const ALLOWED_TASK_STATUSES = [
+  "queued",
+  "running",
+  "paused",
+  "completed",
+  "failed",
+  "cancelled"
+];
 
 /* ---------- 3. Utilities ---------- */
 
@@ -110,10 +132,19 @@ function getErrorMessage(error) {
 
 function safeJsonParse(value, fallback) {
   try {
+    if (typeof value !== "string") return value ?? fallback;
     return JSON.parse(value);
   } catch {
     return fallback;
   }
+}
+
+function normalizeArray(value) {
+  if (Array.isArray(value)) return value;
+
+  const parsed = safeJsonParse(value, []);
+
+  return Array.isArray(parsed) ? parsed : [];
 }
 
 /* ---------- 4. Supabase Configuration ---------- */
@@ -121,36 +152,21 @@ function safeJsonParse(value, fallback) {
 function validateConfiguration() {
   if (
     !SUPABASE_URL ||
-    SUPABASE_URL.includes("YOUR_SUPABASE") ||
     !SUPABASE_PUBLISHABLE_KEY ||
     SUPABASE_PUBLISHABLE_KEY.includes("YOUR_SUPABASE")
   ) {
-    throw new Error(
-      "Supabase URLとPublishable Keyを確認してください。"
-    );
+    throw new Error("Supabaseの設定を確認してください。");
   }
 
   if (!window.supabase || !window.supabase.createClient) {
-    throw new Error(
-      "Supabaseライブラリを読み込めませんでした。"
-    );
+    throw new Error("Supabaseライブラリを読み込めませんでした。");
   }
 }
 
 /* ---------- 5. Authentication ---------- */
 
-const AUTH_CONFIG = {
-  usernameMin: 3,
-  usernameMax: 24,
-  passwordMin: 8,
-  emailDomain: "@login.autonomous-core.invalid"
-};
-
 function usernameToInternalEmail(username) {
-  return (
-    username.trim().toLowerCase() +
-    AUTH_CONFIG.emailDomain
-  );
+  return username.trim().toLowerCase() + AUTH_CONFIG.emailDomain;
 }
 
 function validateUsername(username) {
@@ -171,57 +187,59 @@ function injectAuthStyles() {
 
   style.textContent = `
     #autonomousAuthOverlay {
-      position:fixed; inset:0; z-index:99999;
-      display:flex; align-items:center; justify-content:center;
-      padding:20px; background:rgba(7,10,18,.95);
+      position:fixed;inset:0;z-index:99999;
+      display:flex;align-items:center;justify-content:center;
+      padding:20px;background:rgba(7,10,18,.95);
       backdrop-filter:blur(12px);
     }
     #autonomousAuthCard {
-      width:min(100%,420px); padding:28px;
+      width:min(100%,420px);padding:28px;
       border:1px solid rgba(255,255,255,.12);
-      border-radius:18px; background:#151a27; color:#f4f6fb;
+      border-radius:18px;background:#151a27;color:#f4f6fb;
       box-shadow:0 24px 80px rgba(0,0,0,.45);
     }
-    #autonomousAuthCard h2 { margin:0 0 8px; font-size:22px; }
-    #autonomousAuthCard p { color:#aeb8ca; line-height:1.65; font-size:13px; }
+    #autonomousAuthCard h2 {margin:0 0 8px;font-size:22px}
+    #autonomousAuthCard p {
+      color:#aeb8ca;line-height:1.65;font-size:13px
+    }
     #autonomousAuthCard label {
-      display:block; margin:16px 0 7px;
-      color:#dce3ef; font-size:13px;
+      display:block;margin:16px 0 7px;
+      color:#dce3ef;font-size:13px
     }
     #autonomousAuthCard input {
-      box-sizing:border-box; width:100%; padding:12px 13px;
-      border:1px solid #39445a; border-radius:9px;
-      background:#0d1220; color:#fff; font:inherit;
+      box-sizing:border-box;width:100%;padding:12px 13px;
+      border:1px solid #39445a;border-radius:9px;
+      background:#0d1220;color:#fff;font:inherit
     }
     #autonomousAuthSubmit {
-      width:100%; margin-top:20px; padding:12px;
-      border:0; border-radius:9px; background:#6688f5;
-      color:white; font-weight:700; cursor:pointer;
+      width:100%;margin-top:20px;padding:12px;
+      border:0;border-radius:9px;background:#6688f5;
+      color:white;font-weight:700;cursor:pointer
     }
-    #autonomousAuthSubmit:disabled { opacity:.55; cursor:wait; }
+    #autonomousAuthSubmit:disabled {opacity:.55;cursor:wait}
     #autonomousAuthSwitch {
-      display:block; width:100%; margin-top:14px; padding:8px;
-      border:0; background:transparent; color:#a9bcff; cursor:pointer;
+      display:block;width:100%;margin-top:14px;padding:8px;
+      border:0;background:transparent;color:#a9bcff;cursor:pointer
     }
     #autonomousAuthError {
-      min-height:20px; margin-top:12px;
-      color:#ff9b9b; font-size:13px; white-space:pre-wrap;
+      min-height:20px;margin-top:12px;
+      color:#ff9b9b;font-size:13px;white-space:pre-wrap
     }
     #autonomousAuthNote {
-      padding:10px 12px; border-radius:8px;
-      background:rgba(255,190,80,.09); color:#f3d49a;
-      font-size:12px; line-height:1.6;
+      padding:10px 12px;border-radius:8px;
+      background:rgba(255,190,80,.09);color:#f3d49a;
+      font-size:12px;line-height:1.6
     }
     #autonomousAccountBadge {
-      position:fixed; right:14px; bottom:75px; z-index:1000;
-      display:flex; align-items:center; gap:10px;
-      padding:8px 10px; border:1px solid rgba(255,255,255,.12);
-      border-radius:10px; background:#151a27; color:#e8edf7;
-      font-size:12px;
+      position:fixed;right:14px;bottom:75px;z-index:1000;
+      display:flex;align-items:center;gap:10px;
+      padding:8px 10px;border:1px solid rgba(255,255,255,.12);
+      border-radius:10px;background:#151a27;color:#e8edf7;
+      font-size:12px
     }
     #autonomousAccountBadge button {
-      border:0; border-radius:6px; padding:6px 9px;
-      background:#303b52; color:#fff; cursor:pointer;
+      border:0;border-radius:6px;padding:6px 9px;
+      background:#303b52;color:#fff;cursor:pointer
     }
   `;
 
@@ -243,9 +261,7 @@ function showAuthScreen(mode) {
         role="dialog" aria-modal="true"
         aria-labelledby="autonomousAuthTitle">
 
-        <div style="
-          font-size:11px;letter-spacing:2px;
-          color:#91a8ff;margin-bottom:12px">
+        <div style="font-size:11px;letter-spacing:2px;color:#91a8ff;margin-bottom:12px">
           AUTONOMOUS CORE
         </div>
 
@@ -274,9 +290,7 @@ function showAuthScreen(mode) {
               minlength="8" autocomplete="new-password">
           </div>
 
-          <button id="autonomousAuthSubmit" type="submit">
-            ログイン
-          </button>
+          <button id="autonomousAuthSubmit" type="submit">ログイン</button>
         </form>
 
         <button id="autonomousAuthSwitch" type="button"></button>
@@ -316,7 +330,7 @@ function showAuthScreen(mode) {
       if (currentMode === "upgrade") {
         title.textContent = "ログイン情報を設定";
         description.textContent =
-          "現在の匿名アカウントをID・パスワード方式に切り替えます。既存データを引き継ぐため、このブラウザで操作してください。";
+          "現在の匿名アカウントをID・パスワード方式に切り替えます。";
         note.textContent =
           "IDは半角英数字と . _ - の3〜24文字、パスワードは8文字以上です。";
         confirmWrap.hidden = false;
@@ -326,7 +340,7 @@ function showAuthScreen(mode) {
       } else if (currentMode === "signup") {
         title.textContent = "アカウント作成";
         description.textContent =
-          "自分で決めたIDとパスワードを登録します。メールアドレスの入力は不要です。";
+          "自分で決めたIDとパスワードを登録します。";
         note.textContent =
           "SupabaseのConfirm emailをOFFにする必要があります。";
         confirmWrap.hidden = false;
@@ -562,14 +576,35 @@ async function loadTasks() {
   state.tasks = data || [];
 }
 
+async function loadResearchResults() {
+  const db = getDatabase();
+
+  const { data, error } = await db
+    .from("research_results")
+    .select("*")
+    .eq("owner_id", state.user.id)
+    .order("created_at", { ascending: false })
+    .limit(CONFIG.researchResultLimit);
+
+  if (error) throw error;
+
+  state.researchResults = data || [];
+}
+
 async function loadAllData() {
   if (state.loading) return;
 
   state.loading = true;
 
   try {
-    await Promise.all([loadProjects(), loadTasks()]);
+    await Promise.all([
+      loadProjects(),
+      loadTasks(),
+      loadResearchResults()
+    ]);
+
     renderAll();
+
   } catch (error) {
     console.error("Data loading error:", error);
     showToast(
@@ -635,21 +670,30 @@ function getPriorityValue(value) {
   return Math.max(1, Math.min(10, number));
 }
 
-async function insertTask({ title, description, priority = 5 }) {
+async function insertTask({
+  title,
+  description,
+  priority = 5,
+  projectId = null
+}) {
   const db = getDatabase();
 
-  const { error } = await db
+  const { data, error } = await db
     .from("tasks")
     .insert({
       owner_id: state.user.id,
-      project_id: null,
+      project_id: projectId,
       title,
       description,
       priority: getPriorityValue(priority),
       status: "queued"
-    });
+    })
+    .select("*")
+    .single();
 
   if (error) throw error;
+
+  return data;
 }
 
 async function createTask(event) {
@@ -684,20 +728,12 @@ async function createTask(event) {
   }
 
   try {
-    const db = getDatabase();
-
-    const { error } = await db
-      .from("tasks")
-      .insert({
-        owner_id: state.user.id,
-        project_id: projectId,
-        title,
-        description,
-        priority,
-        status: "queued"
-      });
-
-    if (error) throw error;
+    await insertTask({
+      title,
+      description,
+      priority,
+      projectId
+    });
 
     $("taskForm").reset();
 
@@ -713,15 +749,6 @@ async function createTask(event) {
 }
 
 /* ---------- 12. Task Status ---------- */
-
-const ALLOWED_TASK_STATUSES = [
-  "queued",
-  "running",
-  "paused",
-  "completed",
-  "failed",
-  "cancelled"
-];
 
 async function updateTaskStatus(taskId, newStatus) {
   if (!ALLOWED_TASK_STATUSES.includes(newStatus)) {
@@ -904,6 +931,30 @@ function renderDashboard() {
     "completedCount",
     state.tasks.filter((task) => task.status === "completed").length
   );
+
+  const engineList = $("engineStatusList");
+
+  if (engineList) {
+    engineList.replaceChildren();
+
+    const rows = [
+      ["Core Runtime", "基礎準備完了"],
+      ["Thinking Engine", "未実装"],
+      ["Research Engine", "接続済み"],
+      ["Development Engine", "未接続"],
+      ["Validation Engine", "未接続"],
+      ["Memory Engine", "一部実装"]
+    ];
+
+    rows.forEach(([name, status]) => {
+      const row = createElement("div", "engine-row");
+      row.append(
+        createElement("span", "", name),
+        createElement("span", "engine-state pending", status)
+      );
+      engineList.appendChild(row);
+    });
+  }
 }
 
 /* ---------- 16. Navigation ---------- */
@@ -999,6 +1050,129 @@ function saveResearchNotes(taskId, notes) {
   );
 }
 
+/* ---------- 18. Research Engine API ---------- */
+
+async function invokeResearchEngine(theme, description, projectId = null) {
+  const db = getDatabase();
+
+  const { data: sessionData, error: sessionError } =
+    await db.auth.getSession();
+
+  if (sessionError) throw sessionError;
+
+  const accessToken = sessionData.session?.access_token;
+
+  if (!accessToken) {
+    throw new Error("ログイン情報を取得できません。再ログインしてください。");
+  }
+
+  const endpoint = SUPABASE_URL + CONFIG.researchEndpoint;
+
+  let response;
+
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${accessToken}`,
+        "apikey": SUPABASE_PUBLISHABLE_KEY
+      },
+      body: JSON.stringify({
+        theme,
+        description,
+        project_id: projectId
+      })
+    });
+  } catch (error) {
+    throw new Error(
+      "研究エンジンに接続できませんでした。ネットワークを確認してください。"
+    );
+  }
+
+  const responseText = await response.text();
+  const payload = safeJsonParse(responseText, null);
+
+  if (!response.ok) {
+    const message =
+      payload?.error ||
+      payload?.message ||
+      `研究エンジンの応答エラー (${response.status})`;
+
+    throw new Error(message);
+  }
+
+  if (!payload || payload.success === false) {
+    throw new Error(
+      payload?.error ||
+      payload?.message ||
+      "研究エンジンから正常な結果を取得できませんでした。"
+    );
+  }
+
+  return payload;
+}
+
+/* ---------- 19. Associate Research Result ---------- */
+
+function getResultIdFromResponse(payload) {
+  const candidates = [
+    payload?.research_result?.id,
+    payload?.result?.id,
+    payload?.data?.id
+  ];
+
+  return candidates.find(
+    (value) => typeof value === "string" && value.length > 0
+  ) || null;
+}
+
+async function associateResearchResult(taskId, startedAt, payload) {
+  const db = getDatabase();
+
+  let resultId = getResultIdFromResponse(payload);
+
+  if (!resultId) {
+    const { data, error } = await db
+      .from("research_results")
+      .select("id,created_at,task_id")
+      .eq("owner_id", state.user.id)
+      .gte("created_at", startedAt)
+      .order("created_at", { ascending: false })
+      .limit(5);
+
+    if (error) throw error;
+
+    const candidate = (data || []).find(
+      (item) => !item.task_id
+    );
+
+    resultId = candidate?.id || null;
+  }
+
+  if (!resultId) {
+    return false;
+  }
+
+  const { error } = await db
+    .from("research_results")
+    .update({ task_id: taskId })
+    .eq("id", resultId)
+    .eq("owner_id", state.user.id);
+
+  if (error) {
+    console.warn(
+      "Research result association warning:",
+      error
+    );
+    return false;
+  }
+
+  return true;
+}
+
+/* ---------- 20. Create Research Task ---------- */
+
 async function createResearchTask(event) {
   event.preventDefault();
 
@@ -1015,8 +1189,16 @@ async function createResearchTask(event) {
     return;
   }
 
+  if (description.length > CONFIG.maxDescription) {
+    showToast("研究目的が長すぎます。", "error");
+    return;
+  }
+
+  let task = null;
+  const startedAt = new Date().toISOString();
+
   try {
-    await insertTask({
+    task = await insertTask({
       title: CONFIG.researchPrefix + theme,
       description,
       priority: 7
@@ -1024,23 +1206,97 @@ async function createResearchTask(event) {
 
     $("researchForm").reset();
 
-    await loadTasks();
-    renderResearchTaskList();
+    state.researchRunningTaskIds.add(task.id);
+
+    await updateTaskStatus(task.id, "running");
+
+    setRuntimeStatus("RUNTIME: RESEARCH RUNNING");
+    showToast("研究エンジンを実行しています。", "info");
+
+    const payload = await invokeResearchEngine(
+      theme,
+      description,
+      null
+    );
+
+    await associateResearchResult(
+      task.id,
+      startedAt,
+      payload
+    );
+
+    const { error: statusError } = await getDatabase()
+      .from("tasks")
+      .update({ status: "completed" })
+      .eq("id", task.id)
+      .eq("owner_id", state.user.id);
+
+    if (statusError) {
+      console.warn("Task completion status warning:", statusError);
+    }
+
+    await Promise.all([
+      loadTasks(),
+      loadResearchResults()
+    ]);
+
     renderAll();
 
+    if (state.activeResearchId === task.id) {
+      renderResearchWorkspace();
+    }
+
+    setRuntimeStatus("RUNTIME: FOUNDATION READY");
+
     showToast(
-      "研究タスクを登録しました。研究エンジンの接続状態は未接続です。",
+      "Geminiの研究結果を取得しました。",
       "success"
     );
 
   } catch (error) {
-    console.error("Research task creation error:", error);
+    console.error("Research execution error:", error);
+
+    if (task) {
+      try {
+        await getDatabase()
+          .from("tasks")
+          .update({ status: "failed" })
+          .eq("id", task.id)
+          .eq("owner_id", state.user.id);
+
+        await loadTasks();
+      } catch (statusError) {
+        console.error("Failed to update research task:", statusError);
+      }
+    }
+
+    setRuntimeStatus("RUNTIME: RESEARCH ERROR");
+
     showToast(
-      "研究タスクの登録に失敗しました: " + getErrorMessage(error),
+      "研究の実行に失敗しました: " + getErrorMessage(error),
       "error"
     );
+
+  } finally {
+    if (task) {
+      state.researchRunningTaskIds.delete(task.id);
+    }
+
+    try {
+      await loadResearchResults();
+      await loadTasks();
+      renderAll();
+    } catch (refreshError) {
+      console.error("Research refresh error:", refreshError);
+    }
+
+    if (state.activeResearchId === task?.id) {
+      renderResearchWorkspace();
+    }
   }
 }
+
+/* ---------- 21. Research Task List ---------- */
 
 function renderResearchTaskList() {
   const container = $("researchTaskList");
@@ -1052,7 +1308,9 @@ function renderResearchTaskList() {
 
   if (tasks.length === 0) {
     container.appendChild(
-      createEmptyState("研究タスクはまだありません。上のフォームから登録してください。")
+      createEmptyState(
+        "研究タスクはまだありません。上のフォームから登録してください。"
+      )
     );
     return;
   }
@@ -1063,6 +1321,7 @@ function renderResearchTaskList() {
 
     const content = createElement("div");
     const title = createElement("strong", "", getResearchTitle(task));
+
     const description = createElement(
       "small",
       "",
@@ -1083,10 +1342,16 @@ function renderResearchTaskList() {
   });
 }
 
-/* ---------- 18. Research Workspace ---------- */
+/* ---------- 22. Research Workspace ---------- */
 
 function findResearchTask(taskId) {
   return getResearchTasks().find((task) => task.id === taskId) || null;
+}
+
+function getResultsForTask(taskId) {
+  return state.researchResults.filter(
+    (result) => result.task_id === taskId
+  );
 }
 
 function openResearchWorkspace(taskId) {
@@ -1104,7 +1369,10 @@ function openResearchWorkspace(taskId) {
   $("researchWorkspace").hidden = false;
 
   setText("activeResearchTitle", getResearchTitle(task));
-  setText("activeResearchDescription", task.description || "研究目的は未登録です。");
+  setText(
+    "activeResearchDescription",
+    task.description || "研究目的は未登録です。"
+  );
 
   renderResearchWorkspace();
   navigateTo("research");
@@ -1122,25 +1390,50 @@ function closeResearchWorkspace() {
 
 function renderResearchWorkspace() {
   const task = findResearchTask(state.activeResearchId);
+
   if (!task) {
     closeResearchWorkspace();
     return;
   }
 
   setText("activeResearchTitle", getResearchTitle(task));
-  setText("activeResearchDescription", task.description || "研究目的は未登録です。");
-  setText("researchExecutionStatus", "研究エンジン未接続");
-  setText("researchProgressLabel", "未計測");
-  setText("researchLogCount", getResearchNotes(task.id).length);
+  setText(
+    "activeResearchDescription",
+    task.description || "研究目的は未登録です。"
+  );
+
+  const running = state.researchRunningTaskIds.has(task.id);
+
+  setText(
+    "researchExecutionStatus",
+    running
+      ? "Gemini研究処理を実行中"
+      : getStatusLabel(task.status)
+  );
+
+  setText(
+    "researchProgressLabel",
+    running ? "分析中" : task.status === "completed" ? "1回の分析完了" : "未計測"
+  );
+
+  setText(
+    "researchLogCount",
+    getResearchNotes(task.id).length + getResultsForTask(task.id).length
+  );
 
   const pauseButton = $("researchPauseButton");
 
   if (pauseButton) {
-    if (task.status === "paused") {
-      pauseButton.textContent = "再開";
-    } else {
-      pauseButton.textContent = "一時停止";
-    }
+    pauseButton.textContent =
+      task.status === "paused" ? "再開" : "一時停止";
+
+    pauseButton.disabled = running;
+  }
+
+  const stopButton = $("researchStopButton");
+
+  if (stopButton) {
+    stopButton.disabled = running;
   }
 
   renderResearchNotes();
@@ -1152,11 +1445,19 @@ function renderResearchWorkspace() {
   }
 }
 
-/* ---------- 19. Research Pause / Resume / Stop ---------- */
+/* ---------- 23. Research Pause / Resume / Stop ---------- */
 
 async function toggleResearchPause() {
   const task = findResearchTask(state.activeResearchId);
   if (!task) return;
+
+  if (state.researchRunningTaskIds.has(task.id)) {
+    showToast(
+      "Geminiの処理中は一時停止できません。",
+      "error"
+    );
+    return;
+  }
 
   if (task.status === "paused") {
     const success = await updateTaskStatus(task.id, "queued");
@@ -1179,6 +1480,14 @@ async function stopResearchTask() {
   const task = findResearchTask(state.activeResearchId);
   if (!task) return;
 
+  if (state.researchRunningTaskIds.has(task.id)) {
+    showToast(
+      "Geminiの処理中は停止できません。処理完了後に停止してください。",
+      "error"
+    );
+    return;
+  }
+
   if (!window.confirm("この研究タスクを停止しますか？")) return;
 
   const success = await updateTaskStatus(task.id, "cancelled");
@@ -1190,14 +1499,14 @@ async function stopResearchTask() {
   renderResearchWorkspace();
 }
 
-/* ---------- 20. Research Centers ---------- */
+/* ---------- 24. Research Centers ---------- */
 
 const RESEARCH_CENTERS = {
   planning: {
     title: "立案センター",
     subtitle: "研究方針・仮説生成",
     description:
-      "研究テーマを分析し、解決すべき問題を整理します。複数の仮説や研究方針を立案するための領域です。",
+      "研究テーマを分析し、解決すべき問題を整理します。",
     tasks: [
       "研究目的の明確化",
       "既知の条件・前提の整理",
@@ -1209,7 +1518,7 @@ const RESEARCH_CENTERS = {
     title: "仮説分解センター",
     subtitle: "命題・条件の分解",
     description:
-      "仮説を小さな命題や必要条件に分解し、個別に検証できる形へ整理します。",
+      "仮説を小さな命題や必要条件に分解します。",
     tasks: [
       "仮説の論理構造を整理",
       "必要条件と十分条件の分離",
@@ -1221,7 +1530,7 @@ const RESEARCH_CENTERS = {
     title: "直接証明センター",
     subtitle: "直接証明ルート",
     description:
-      "定義・既知の定理・論理的推論を用いて、目標となる命題を直接導くルートを管理します。",
+      "定義・既知の定理・論理的推論を用いて検討します。",
     tasks: [
       "定義からの導出",
       "既知の定理との接続",
@@ -1233,7 +1542,7 @@ const RESEARCH_CENTERS = {
     title: "反例探索センター",
     subtitle: "反例・境界条件",
     description:
-      "仮説が成立しない条件や例外を探します。反例が見つかった場合は、その仮説を棄却または修正するための記録を残します。",
+      "仮説が成立しない条件や例外を探します。",
     tasks: [
       "特殊ケースの検討",
       "境界条件の確認",
@@ -1245,7 +1554,7 @@ const RESEARCH_CENTERS = {
     title: "背理法センター",
     subtitle: "矛盾導出ルート",
     description:
-      "仮説の否定を仮定した場合に矛盾が導かれるかを検討するための領域です。",
+      "仮説の否定を仮定した場合に矛盾が導かれるか検討します。",
     tasks: [
       "否定命題の整理",
       "仮定からの帰結の導出",
@@ -1257,7 +1566,7 @@ const RESEARCH_CENTERS = {
     title: "数値実験センター",
     subtitle: "計算・数値的検査",
     description:
-      "数値計算やシミュレーションで仮説の挙動を調べます。数値的な一致だけで数学的証明とは判定しません。",
+      "数値計算やシミュレーションで仮説の挙動を調べます。",
     tasks: [
       "数値実験の設計",
       "計算結果の記録",
@@ -1269,7 +1578,7 @@ const RESEARCH_CENTERS = {
     title: "論理監査センター",
     subtitle: "論理の飛躍・誤り検査",
     description:
-      "証明案の前提・推論・結論を点検し、未証明の仮定や論理の飛躍を見つけるための領域です。",
+      "証明案の前提・推論・結論を点検します。",
     tasks: [
       "推論の妥当性確認",
       "未証明の前提の検出",
@@ -1281,7 +1590,7 @@ const RESEARCH_CENTERS = {
     title: "統合評価センター",
     subtitle: "証拠・結果の総合評価",
     description:
-      "研究ルートごとの結果を整理します。証明・未検証仮説・数値的証拠・反例・失敗を区別して評価します。",
+      "研究ルートごとの結果を整理し、証拠の強さを評価します。",
     tasks: [
       "複数ルートの比較",
       "証拠の強さの評価",
@@ -1319,7 +1628,7 @@ function showResearchCenter(centerId) {
   const status = createElement(
     "p",
     "",
-    "現在の接続状態：未接続（実際の研究処理はまだ実行されません）"
+    "現在の接続状態：工程表示のみ。各センターの個別実行は未実装です。"
   );
 
   container.append(title, description, listTitle, list, status);
@@ -1349,7 +1658,7 @@ function setupResearchCenters() {
   });
 }
 
-/* ---------- 21. Research Notes ---------- */
+/* ---------- 25. Research Notes ---------- */
 
 function renderResearchNotes() {
   const container = $("researchNotesList");
@@ -1430,7 +1739,151 @@ function createResearchNote(event) {
   );
 }
 
-/* ---------- 22. Research History / Results ---------- */
+/* ---------- 26. Research Results ---------- */
+
+function getClassificationInfo(classification) {
+  const value = String(classification || "").toLowerCase();
+
+  if (
+    value === "proven" ||
+    value === "verified" ||
+    value === "⭕"
+  ) {
+    return {
+      label: "⭕ 検証済み",
+      className: "verified"
+    };
+  }
+
+  if (
+    value === "refuted" ||
+    value === "rejected" ||
+    value === "counterexample" ||
+    value === "❌"
+  ) {
+    return {
+      label: "❌ 棄却・反例",
+      className: "refuted"
+    };
+  }
+
+  return {
+    label: "△ 未検証",
+    className: "unverified"
+  };
+}
+
+function renderResearchResultItem(result) {
+  const card = createElement("div", "research-note-item");
+
+  const heading = createElement("div", "research-result-heading");
+
+  const title = createElement(
+    "strong",
+    "",
+    result.title || "研究結果"
+  );
+
+  const classification = getClassificationInfo(
+    result.classification
+  );
+
+  const badge = createElement(
+    "span",
+    `research-classification ${classification.className}`,
+    classification.label
+  );
+
+  heading.append(title, badge);
+  card.appendChild(heading);
+
+  if (result.hypothesis) {
+    card.appendChild(
+      createElement("h4", "", "仮説")
+    );
+
+    card.appendChild(
+      createElement("p", "", result.hypothesis)
+    );
+  }
+
+  if (result.result) {
+    card.appendChild(
+      createElement("h4", "", "分析結果")
+    );
+
+    card.appendChild(
+      createElement("p", "", result.result)
+    );
+  }
+
+  const confidence = Number(result.confidence_level);
+
+  card.appendChild(
+    createElement(
+      "p",
+      "",
+      `信頼度：${Number.isInteger(confidence) ? confidence + " / 5" : "未評価"}`
+    )
+  );
+
+  const evidence = normalizeArray(result.evidence);
+
+  if (evidence.length > 0) {
+    card.appendChild(
+      createElement("h4", "", "証拠・参考情報")
+    );
+
+    const list = document.createElement("ul");
+
+    evidence.forEach((item) => {
+      const value =
+        typeof item === "string"
+          ? item
+          : JSON.stringify(item);
+
+      list.appendChild(createElement("li", "", value));
+    });
+
+    card.appendChild(list);
+  }
+
+  card.appendChild(
+    createElement(
+      "small",
+      "",
+      "保存日時：" + formatDate(result.created_at)
+    )
+  );
+
+  return card;
+}
+
+function renderResearchResults() {
+  const container = $("researchResults");
+  if (!container) return;
+
+  container.replaceChildren();
+
+  const results = getResultsForTask(state.activeResearchId);
+
+  if (results.length === 0) {
+    container.appendChild(
+      createEmptyState(
+        "この研究タスクに関連付けられた研究結果はまだありません。"
+      )
+    );
+    return;
+  }
+
+  results.forEach((result) => {
+    container.appendChild(
+      renderResearchResultItem(result)
+    );
+  });
+}
+
+/* ---------- 27. Research History ---------- */
 
 function renderResearchHistory() {
   const container = $("researchHistory");
@@ -1441,7 +1894,9 @@ function renderResearchHistory() {
   const task = findResearchTask(state.activeResearchId);
 
   if (!task) {
-    container.appendChild(createEmptyState("研究タスクが選択されていません。"));
+    container.appendChild(
+      createEmptyState("研究タスクが選択されていません。")
+    );
     return;
   }
 
@@ -1461,6 +1916,26 @@ function renderResearchHistory() {
 
   container.appendChild(item);
 
+  const results = getResultsForTask(task.id);
+
+  results.forEach((result) => {
+    const resultItem = createElement("div", "research-note-item");
+
+    resultItem.appendChild(
+      createElement("strong", "", "研究結果：" + (result.title || "分析"))
+    );
+
+    resultItem.appendChild(
+      createElement(
+        "p",
+        "",
+        `${getClassificationInfo(result.classification).label} · ${formatDate(result.created_at)}`
+      )
+    );
+
+    container.appendChild(resultItem);
+  });
+
   const notes = getResearchNotes(task.id);
 
   notes.forEach((note) => {
@@ -1478,20 +1953,7 @@ function renderResearchHistory() {
   });
 }
 
-function renderResearchResults() {
-  const container = $("researchResults");
-  if (!container) return;
-
-  container.replaceChildren();
-
-  container.appendChild(
-    createEmptyState(
-      "研究結果はまだありません。研究エンジンが接続されると、仮説・検証結果・反例・評価がここに表示されます。"
-    )
-  );
-}
-
-/* ---------- 23. Research Navigation ---------- */
+/* ---------- 28. Research Navigation ---------- */
 
 function setupResearchNavigation() {
   $("researchBackButton")?.addEventListener(
@@ -1510,7 +1972,7 @@ function setupResearchNavigation() {
   );
 }
 
-/* ---------- 24. Forms ---------- */
+/* ---------- 29. Forms ---------- */
 
 function setupForms() {
   $("projectForm")?.addEventListener("submit", createProject);
@@ -1519,12 +1981,11 @@ function setupForms() {
   $("researchNoteForm")?.addEventListener("submit", createResearchNote);
 }
 
-/* ---------- 25. Refresh ---------- */
+/* ---------- 30. Refresh ---------- */
 
 function setupRefresh() {
   $("refreshButton")?.addEventListener("click", async () => {
     await loadAllData();
-    renderResearchTaskList();
 
     if (state.activeResearchId) {
       renderResearchWorkspace();
@@ -1534,7 +1995,7 @@ function setupRefresh() {
   });
 }
 
-/* ---------- 26. Render All ---------- */
+/* ---------- 31. Render All ---------- */
 
 function renderAll() {
   renderProjects();
@@ -1547,7 +2008,7 @@ function renderAll() {
   }
 }
 
-/* ---------- 27. Error Handling ---------- */
+/* ---------- 32. Error Handling ---------- */
 
 function showFatalError(error) {
   console.error("Autonomous Core initialization error:", error);
@@ -1573,7 +2034,7 @@ function showFatalError(error) {
   }
 }
 
-/* ---------- 28. Application Startup ---------- */
+/* ---------- 33. Application Startup ---------- */
 
 async function startApplication() {
   setupNavigation();
@@ -1601,6 +2062,6 @@ async function startApplication() {
   }
 }
 
-/* ---------- 29. Start ---------- */
+/* ---------- 34. Start ---------- */
 
 document.addEventListener("DOMContentLoaded", startApplication);
