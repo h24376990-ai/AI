@@ -11,7 +11,7 @@
 /* ---------- 1. Supabase Configuration ---------- */
 
 const SUPABASE_URL = "https://dknhnybkkygtbvvqtnap.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_01hTBJo_yHoQzFnGygDhY_Q_P7IOYJ_g";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_01hTBJo_yHoQzFnGygDhYQ_P7IOYJ_g";
 
 const CONFIG = {
   maxProjectName: 120,
