@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -8,7 +7,6 @@
   <meta name="description" content="Autonomous Core - 自律型AI統合開発・研究基盤">
   <title>Autonomous Core</title>
   <link rel="stylesheet" href="styles.css">
-
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js" defer></script>
 </head>
@@ -26,53 +24,27 @@
 
       <div class="sidebar-section">
         <div class="section-label">MAIN</div>
-        <button class="nav-item active" data-view="dashboard">
-          <span>▦</span> ダッシュボード
-        </button>
-        <button class="nav-item" data-view="projects">
-          <span>◫</span> プロジェクト
-        </button>
-        <button class="nav-item" data-view="tasks">
-          <span>☷</span> タスク管理
-        </button>
-        <button class="nav-item" data-view="studio">
-          <span>⌘</span> Core Studio
-        </button>
-        <button class="nav-item" data-view="research">
-          <span>⌕</span> 自律研究
-        </button>
+        <button class="nav-item active" data-view="dashboard"><span>▦</span> ダッシュボード</button>
+        <button class="nav-item" data-view="projects"><span>◫</span> プロジェクト</button>
+        <button class="nav-item" data-view="tasks"><span>☷</span> タスク管理</button>
+        <button class="nav-item" data-view="studio"><span>⌘</span> Core Studio</button>
+        <button class="nav-item" data-view="research"><span>⌕</span> 自律研究室</button>
       </div>
 
       <div class="sidebar-section">
         <div class="section-label">SYSTEM</div>
-        <button class="nav-item" data-view="memory">
-          <span>▤</span> 知識・記憶
-        </button>
-        <button class="nav-item" data-view="assets">
-          <span>◇</span> アセット管理
-        </button>
-        <button class="nav-item" data-view="plugins">
-          <span>▧</span> プラグイン
-        </button>
-        <button class="nav-item" data-view="providers">
-          <span>◉</span> AIプロバイダー
-        </button>
+        <button class="nav-item" data-view="memory"><span>▤</span> 知識・記憶</button>
+        <button class="nav-item" data-view="assets"><span>◇</span> アセット管理</button>
+        <button class="nav-item" data-view="plugins"><span>▧</span> 外部連携</button>
+        <button class="nav-item" data-view="providers"><span>◉</span> AIプロバイダー</button>
       </div>
 
       <div class="sidebar-section">
         <div class="section-label">CONTROL</div>
-        <button class="nav-item" data-view="security">
-          <span>⬡</span> セキュリティ
-        </button>
-        <button class="nav-item" data-view="approvals">
-          <span>✓</span> 承認管理
-        </button>
-        <button class="nav-item" data-view="logs">
-          <span>≡</span> システムログ
-        </button>
-        <button class="nav-item" data-view="settings">
-          <span>⚙</span> 設定
-        </button>
+        <button class="nav-item" data-view="security"><span>⬡</span> セキュリティ</button>
+        <button class="nav-item" data-view="approvals"><span>✓</span> 承認管理</button>
+        <button class="nav-item" data-view="logs"><span>≡</span> システムログ</button>
+        <button class="nav-item" data-view="settings"><span>⚙</span> 設定</button>
       </div>
 
       <div class="sidebar-bottom">
@@ -80,30 +52,35 @@
           <span class="status-dot" id="systemDot"></span>
           <span id="systemLabel">接続確認中</span>
         </div>
-        <div class="version-label">AUTONOMOUS CORE v1.0</div>
+        <div class="version-label">AUTONOMOUS CORE v2.0</div>
       </div>
     </aside>
 
     <main class="main-area">
       <header class="topbar">
-        <button class="mobile-menu" id="mobileMenu">☰</button>
-        <div>
-          <div class="breadcrumb">AUTONOMOUS CORE / <span id="currentSection">DASHBOARD</span></div>
+        <button class="mobile-menu" id="mobileMenu" type="button">☰</button>
+
+        <div class="topbar-title-area">
+          <div class="breadcrumb">
+            AUTONOMOUS CORE / <span id="currentSection">DASHBOARD</span>
+          </div>
           <h1 id="pageTitle">ダッシュボード</h1>
         </div>
+
         <div class="topbar-actions">
           <span class="connection-label" id="connectionStatus">接続確認中</span>
-          <button class="icon-button" id="refreshButton" title="更新">↻</button>
+          <button class="icon-button" id="refreshButton" type="button" title="更新">↻</button>
         </div>
       </header>
 
       <div class="content-area">
 
+        <!-- DASHBOARD -->
         <section class="view active" id="dashboardView">
           <div class="welcome-row">
             <div>
               <h2>システム概要</h2>
-              <p>自律型AI基盤の稼働状況を管理します。</p>
+              <p>Autonomous Coreの状態と各機能を管理します。</p>
             </div>
             <div class="system-badge" id="runtimeStatus">RUNTIME: STANDBY</div>
           </div>
@@ -132,55 +109,55 @@
           </div>
 
           <div class="dashboard-grid">
-            <article class="panel">
-              <div class="panel-heading">
-                <div>
-                  <h3>最近のタスク</h3>
-                  <p>登録されたタスクの一覧</p>
-                </div>
-                <button class="text-button" data-view="tasks">すべて見る →</button>
-              </div>
-              <div id="dashboardTaskList" class="empty-state">
-                タスクはまだありません。
-              </div>
+            <article class="panel dashboard-action-panel">
+              <div class="dashboard-action-icon">＋</div>
+              <h3>新しいタスクを追加</h3>
+              <p>Autonomous Coreに実行させたい作業を登録します。</p>
+              <button class="primary-button" type="button" data-go-view="tasks">
+                タスクを追加する
+              </button>
             </article>
 
             <article class="panel">
               <div class="panel-heading">
                 <div>
                   <h3>システム状態</h3>
-                  <p>各エンジンの状態</p>
+                  <p>各エンジンの接続・稼働状態</p>
                 </div>
               </div>
               <div class="engine-list" id="engineStatusList">
-                <div class="engine-row">
-                  <span>Core Runtime</span><span class="engine-state pending">準備中</span>
-                </div>
-                <div class="engine-row">
-                  <span>Thinking Engine</span><span class="engine-state pending">準備中</span>
-                </div>
-                <div class="engine-row">
-                  <span>Research Engine</span><span class="engine-state pending">準備中</span>
-                </div>
-                <div class="engine-row">
-                  <span>Development Engine</span><span class="engine-state pending">準備中</span>
-                </div>
-                <div class="engine-row">
-                  <span>Validation Engine</span><span class="engine-state pending">準備中</span>
-                </div>
-                <div class="engine-row">
-                  <span>Memory Engine</span><span class="engine-state pending">準備中</span>
-                </div>
+                <div class="engine-row"><span>Core Runtime</span><span class="engine-state pending">準備中</span></div>
+                <div class="engine-row"><span>Thinking Engine</span><span class="engine-state pending">準備中</span></div>
+                <div class="engine-row"><span>Research Engine</span><span class="engine-state pending">準備中</span></div>
+                <div class="engine-row"><span>Development Engine</span><span class="engine-state pending">準備中</span></div>
+                <div class="engine-row"><span>Validation Engine</span><span class="engine-state pending">準備中</span></div>
+                <div class="engine-row"><span>Memory Engine</span><span class="engine-state pending">準備中</span></div>
               </div>
             </article>
           </div>
+
+          <article class="panel">
+            <div class="panel-heading">
+              <div>
+                <h3>Autonomous Coreの構成</h3>
+                <p>内部エンジンと外部システムの連携基盤</p>
+              </div>
+            </div>
+            <div class="core-overview-grid">
+              <div class="core-overview-item"><span class="overview-symbol">◈</span><strong>思考・計画</strong><small>目的分析と実行計画</small></div>
+              <div class="core-overview-item"><span class="overview-symbol">⌕</span><strong>数学研究</strong><small>仮説・証明・反証</small></div>
+              <div class="core-overview-item"><span class="overview-symbol">⌘</span><strong>外部実行</strong><small>開発環境との連携</small></div>
+              <div class="core-overview-item"><span class="overview-symbol">▤</span><strong>長期記憶</strong><small>結果と失敗の蓄積</small></div>
+            </div>
+          </article>
         </section>
 
+        <!-- PROJECTS -->
         <section class="view" id="projectsView">
           <div class="view-heading">
             <div>
               <h2>プロジェクト管理</h2>
-              <p>AIが取り組むプロジェクトを管理します。</p>
+              <p>Autonomous Coreが取り組むプロジェクトを管理します。</p>
             </div>
           </div>
 
@@ -215,12 +192,14 @@
           </article>
         </section>
 
+        <!-- TASKS -->
         <section class="view" id="tasksView">
           <div class="view-heading">
             <div>
               <h2>タスク管理</h2>
-              <p>実行する作業と優先順位を管理します。</p>
+              <p>実行する作業、目的、優先順位を管理します。</p>
             </div>
+            <button class="secondary-button" type="button" data-go-view="dashboard">← ダッシュボードへ戻る</button>
           </div>
 
           <article class="panel">
@@ -239,10 +218,10 @@
               <label>
                 優先順位
                 <select id="taskPriority">
-                  <option value="normal">通常</option>
-                  <option value="high">高</option>
-                  <option value="urgent">最優先</option>
-                  <option value="low">低</option>
+                  <option value="5">通常</option>
+                  <option value="8">高</option>
+                  <option value="10">最優先</option>
+                  <option value="2">低</option>
                 </select>
               </label>
               <label class="full-width">
@@ -261,103 +240,327 @@
           </article>
         </section>
 
+        <!-- CORE STUDIO -->
         <section class="view" id="studioView">
           <div class="view-heading">
             <div>
               <h2>Core Studio</h2>
-              <p>Webサイト・ゲーム・ソフトウェアなどを開発する統合環境。</p>
+              <p>外部の開発環境や制作システムと連携するための領域。</p>
             </div>
           </div>
           <div class="feature-grid">
-            <article class="feature-card"><h3>プロジェクト開発</h3><p>開発対象を登録し、AIによる作業計画を管理します。</p></article>
-            <article class="feature-card"><h3>コード編集</h3><p>ファイル管理・コード生成・変更履歴を扱う開発機能。</p></article>
-            <article class="feature-card"><h3>実行・プレビュー</h3><p>安全な環境での実行と動作確認を行う機能。</p></article>
-            <article class="feature-card"><h3>テスト・デバッグ</h3><p>テスト結果やエラーを分析し、修正案を作成します。</p></article>
+            <article class="feature-card"><h3>プロジェクト開発</h3><p>開発対象を登録し、作業計画と進行状況を管理します。</p></article>
+            <article class="feature-card"><h3>コード編集</h3><p>外部開発環境と連携し、ファイルや変更内容を管理する機能。</p></article>
+            <article class="feature-card"><h3>実行・プレビュー</h3><p>接続先の安全な実行環境で動作確認を行う機能。</p></article>
+            <article class="feature-card"><h3>テスト・デバッグ</h3><p>テスト結果やエラーを受け取り、修正案を管理します。</p></article>
+            <article class="feature-card"><h3>素材・アセット</h3><p>画像・音声・モデルなどの素材制作システムと連携します。</p></article>
+            <article class="feature-card"><h3>外部タスク実行</h3><p>登録された外部システムへ作業指示を送るための機能。</p></article>
           </div>
-          <div class="notice">Studioの実行・編集機能は、実行環境とバックエンドを接続した後に有効化します。</div>
+          <div class="notice">外部システムの実作業は、接続先の実行機能が導入・検証されるまで実行されません。</div>
         </section>
 
+        <!-- RESEARCH LAB -->
         <section class="view" id="researchView">
-          <div class="view-heading">
+          <div class="research-header">
             <div>
-              <h2>自律研究</h2>
-              <p>仮説・実験・検証・反証を管理する研究エンジン。</p>
+              <div class="eyebrow">AUTONOMOUS MATHEMATICAL RESEARCH</div>
+              <h2>自律研究室</h2>
+              <p>研究テーマごとに仮説・証明ルート・実験・反証・失敗履歴を管理します。</p>
+            </div>
+            <button class="secondary-button" type="button" data-go-view="dashboard">← ダッシュボード</button>
+          </div>
+
+          <!-- Research task selection -->
+          <div id="researchTaskScreen">
+            <div class="research-section-heading">
+              <div>
+                <h3>研究タスク</h3>
+                <p>研究するテーマを選択してください。</p>
+              </div>
+              <span class="subtle-tag">TASK WORKSPACE</span>
+            </div>
+
+            <div class="research-task-layout">
+              <article class="panel research-create-panel">
+                <div class="panel-kicker">NEW RESEARCH</div>
+                <h3>新しい研究を開始</h3>
+                <form id="researchForm" class="form-grid research-form">
+                  <label class="full-width">
+                    研究テーマ
+                    <input id="researchTheme" type="text" maxlength="300" required placeholder="例：リーマン予想">
+                  </label>
+                  <label class="full-width">
+                    研究目的・条件
+                    <textarea id="researchDescription" rows="4" maxlength="10000" placeholder="研究目的、前提条件、検証したい内容"></textarea>
+                  </label>
+                  <div class="form-actions">
+                    <button class="primary-button" type="submit">研究タスクを登録</button>
+                  </div>
+                </form>
+              </article>
+
+              <article class="panel research-task-list-panel">
+                <div class="panel-heading">
+                  <div>
+                    <h3>登録済み研究</h3>
+                    <p>研究テーマごとに独立して管理します。</p>
+                  </div>
+                </div>
+                <div id="researchTaskList" class="research-task-list">
+                  <div class="empty-state">研究タスクはまだありません。</div>
+                </div>
+              </article>
             </div>
           </div>
-          <article class="panel">
-            <h3>研究テーマの登録</h3>
-            <form id="researchForm" class="form-grid">
-              <label class="full-width">
-                研究テーマ
-                <input id="researchTheme" maxlength="300" required placeholder="研究したいテーマ">
-              </label>
-              <label class="full-width">
-                研究目的・条件
-                <textarea id="researchDescription" rows="4" maxlength="10000" placeholder="目的、前提条件、検証したい内容"></textarea>
-              </label>
-              <div class="form-actions">
-                <button class="primary-button" type="submit">研究テーマを登録</button>
+
+          <!-- Research workspace -->
+          <div id="researchWorkspace" hidden>
+            <div class="research-workspace-top">
+              <button class="secondary-button" id="researchBackButton" type="button">← 研究タスク一覧</button>
+              <div class="research-current-title">
+                <span class="panel-kicker">CURRENT RESEARCH</span>
+                <h3 id="activeResearchTitle">研究テーマ</h3>
+                <p id="activeResearchDescription"></p>
               </div>
-            </form>
-          </article>
-          <article class="panel">
-            <h3>研究結果</h3>
-            <div id="researchResults" class="empty-state">研究エンジンは未接続です。</div>
-          </article>
+              <div class="research-controls">
+                <button class="small-button" id="researchPauseButton" type="button">一時停止</button>
+                <button class="small-button danger" id="researchStopButton" type="button">停止</button>
+              </div>
+            </div>
+
+            <div class="research-status-strip">
+              <div><span class="status-light"></span><span id="researchExecutionStatus">研究エンジン未接続</span></div>
+              <div>進行状況 <strong id="researchProgressLabel">未計測</strong></div>
+              <div>研究ログ <strong id="researchLogCount">0</strong></div>
+            </div>
+
+            <article class="panel research-map-panel">
+              <div class="panel-heading">
+                <div>
+                  <div class="panel-kicker">RESEARCH FACILITY MAP</div>
+                  <h3>研究施設ネットワーク</h3>
+                  <p>センターを選択すると、その機能と記録を確認できます。</p>
+                </div>
+                <span class="subtle-tag">ENGINE STATUS: NOT CONNECTED</span>
+              </div>
+
+              <div class="research-map-legend">
+                <span><i class="legend-dot idle"></i>待機</span>
+                <span><i class="legend-dot active"></i>実行中</span>
+                <span><i class="legend-dot done"></i>完了</span>
+                <span><i class="legend-dot unavailable"></i>未接続</span>
+              </div>
+
+              <div class="research-map-scroll">
+                <div class="research-map" id="researchMap">
+                  <svg class="research-connections" viewBox="0 0 1000 650" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M500 90 L500 165" />
+                    <path d="M500 225 L500 280" />
+                    <path d="M500 280 C400 300 270 315 170 390" />
+                    <path d="M500 280 C450 320 420 340 390 390" />
+                    <path d="M500 280 C550 320 580 340 610 390" />
+                    <path d="M500 280 C600 300 730 315 830 390" />
+                    <path d="M170 455 C250 540 390 560 500 575" />
+                    <path d="M390 455 C430 520 465 550 500 575" />
+                    <path d="M610 455 C570 520 535 550 500 575" />
+                    <path d="M830 455 C750 540 610 560 500 575" />
+                  </svg>
+
+                  <div class="map-node node-planning" data-center="planning" role="button" tabindex="0">
+                    <span class="node-icon">✧</span>
+                    <strong>立案センター</strong>
+                    <small>研究方針・仮説生成</small>
+                    <em>未接続</em>
+                  </div>
+
+                  <div class="map-node node-decomposition" data-center="decomposition" role="button" tabindex="0">
+                    <span class="node-icon">◇</span>
+                    <strong>仮説分解センター</strong>
+                    <small>命題・条件の分解</small>
+                    <em>未接続</em>
+                  </div>
+
+                  <div class="map-node node-direct" data-center="direct" role="button" tabindex="0">
+                    <span class="node-icon">∴</span>
+                    <strong>直接証明センター</strong>
+                    <small>直接証明ルート</small>
+                    <em>未接続</em>
+                  </div>
+
+                  <div class="map-node node-counterexample" data-center="counterexample" role="button" tabindex="0">
+                    <span class="node-icon">⌁</span>
+                    <strong>反例探索センター</strong>
+                    <small>反例・境界条件</small>
+                    <em>未接続</em>
+                  </div>
+
+                  <div class="map-node node-contradiction" data-center="contradiction" role="button" tabindex="0">
+                    <span class="node-icon">⊥</span>
+                    <strong>背理法センター</strong>
+                    <small>矛盾導出ルート</small>
+                    <em>未接続</em>
+                  </div>
+
+                  <div class="map-node node-numerical" data-center="numerical" role="button" tabindex="0">
+                    <span class="node-icon">∑</span>
+                    <strong>数値実験センター</strong>
+                    <small>計算・数値的検査</small>
+                    <em>未接続</em>
+                  </div>
+
+                  <div class="map-node node-logic" data-center="logic" role="button" tabindex="0">
+                    <span class="node-icon">✓</span>
+                    <strong>論理監査センター</strong>
+                    <small>論理の飛躍・誤り検査</small>
+                    <em>未接続</em>
+                  </div>
+
+                  <div class="map-node node-evaluation" data-center="evaluation" role="button" tabindex="0">
+                    <span class="node-icon">◎</span>
+                    <strong>統合評価センター</strong>
+                    <small>証拠・結果の総合評価</small>
+                    <em>未接続</em>
+                  </div>
+                </div>
+              </div>
+
+              <p class="map-disclaimer">※ このマップは研究工程の構成表示です。センターの実処理・粒子の移動は、対応するバックエンド処理が接続された後に有効になります。</p>
+            </article>
+
+            <div class="research-detail-grid">
+              <article class="panel">
+                <div class="panel-heading">
+                  <div>
+                    <h3 id="researchCenterTitle">センター詳細</h3>
+                    <p id="researchCenterSubtitle">マップ上のセンターを選択してください。</p>
+                  </div>
+                </div>
+                <div id="researchCenterDetails" class="center-details empty-state">
+                  センターを選択すると、役割・処理内容・実行ログが表示されます。
+                </div>
+              </article>
+
+              <article class="panel">
+                <div class="panel-heading">
+                  <div>
+                    <h3>研究メモの取り込み</h3>
+                    <p>外部AIや自分で調べた内容を研究資料として登録します。</p>
+                  </div>
+                </div>
+                <form id="researchNoteForm" class="form-grid">
+                  <label class="full-width">
+                    メモのタイトル
+                    <input id="researchNoteTitle" maxlength="200" placeholder="例：別アプローチの検討">
+                  </label>
+                  <label class="full-width">
+                    研究メモ
+                    <textarea id="researchNoteContent" rows="5" maxlength="20000" placeholder="外部AIの回答、論文の要点、自分の考えなど"></textarea>
+                  </label>
+                  <div class="form-actions">
+                    <button class="primary-button" type="submit">研究メモを登録</button>
+                  </div>
+                </form>
+                <div id="researchNotesList" class="research-notes-list">
+                  <div class="empty-state">この研究に登録されたメモはありません。</div>
+                </div>
+              </article>
+            </div>
+
+            <div class="research-record-grid">
+              <article class="panel">
+                <h3>仮説・研究結果</h3>
+                <div id="researchResults" class="empty-state">研究結果はまだありません。</div>
+              </article>
+              <article class="panel">
+                <h3>研究履歴・失敗記録</h3>
+                <div id="researchHistory" class="empty-state">研究履歴はまだありません。</div>
+              </article>
+            </div>
+          </div>
         </section>
 
+        <!-- MEMORY -->
         <section class="view" id="memoryView">
-          <div class="view-heading"><div><h2>知識・記憶</h2><p>プロジェクト知識、成功例、失敗記録を管理します。</p></div></div>
+          <div class="view-heading">
+            <div><h2>知識・記憶</h2><p>プロジェクト知識、成功例、失敗記録を管理します。</p></div>
+          </div>
           <article class="panel"><h3>記憶データ</h3><div id="memoryList" class="empty-state">記憶エンジンは未接続です。</div></article>
         </section>
 
+        <!-- ASSETS -->
         <section class="view" id="assetsView">
-          <div class="view-heading"><div><h2>アセット管理</h2><p>画像・音声・モデルなどの素材を管理します。</p></div></div>
+          <div class="view-heading">
+            <div><h2>アセット管理</h2><p>画像・音声・モデルなどの素材を管理します。</p></div>
+          </div>
           <article class="panel"><h3>アセット</h3><div id="assetList" class="empty-state">アセットエンジンは未接続です。</div></article>
         </section>
 
+        <!-- PLUGINS -->
         <section class="view" id="pluginsView">
-          <div class="view-heading"><div><h2>プラグイン</h2><p>外部サービスや専門機能との接続を管理します。</p></div></div>
-          <article class="panel"><h3>プラグイン一覧</h3><div id="pluginList" class="empty-state">プラグインはまだ登録されていません。</div></article>
+          <div class="view-heading">
+            <div><h2>外部連携</h2><p>外部サービス・開発環境・専門機能との接続を管理します。</p></div>
+          </div>
+          <article class="panel"><h3>接続先一覧</h3><div id="pluginList" class="empty-state">外部接続先はまだ登録されていません。</div></article>
         </section>
 
+        <!-- PROVIDERS -->
         <section class="view" id="providersView">
-          <div class="view-heading"><div><h2>AIプロバイダー</h2><p>AIモデルとAPI接続を管理します。</p></div></div>
+          <div class="view-heading">
+            <div><h2>AIプロバイダー</h2><p>AIモデルとAPI接続を管理します。</p></div>
+          </div>
           <article class="panel">
             <h3>API設定</h3>
             <p>APIキーはブラウザ側に直接保存せず、バックエンドの安全な環境変数で管理します。</p>
-            <div id="providerList" class="empty-state">AIプロバイダーは未接続です。</div>
+            <div id="providerList" class="empty-state">AIプロバイダーの状態は未確認です。</div>
           </article>
         </section>
 
+        <!-- SECURITY -->
         <section class="view" id="securityView">
           <div class="view-heading"><div><h2>セキュリティ</h2><p>権限・実行制限・安全管理。</p></div></div>
           <article class="panel"><h3>安全管理</h3><div id="securityStatus" class="empty-state">安全管理機能は段階的に実装します。</div></article>
         </section>
 
+        <!-- APPROVALS -->
         <section class="view" id="approvalsView">
           <div class="view-heading"><div><h2>承認管理</h2><p>重要な変更や外部公開を確認します。</p></div></div>
           <article class="panel"><h3>承認待ち</h3><div id="approvalList" class="empty-state">承認待ちの項目はありません。</div></article>
         </section>
 
+        <!-- LOGS -->
         <section class="view" id="logsView">
           <div class="view-heading"><div><h2>システムログ</h2><p>処理履歴とエラーを確認します。</p></div></div>
           <article class="panel"><h3>ログ</h3><div id="logList" class="empty-state">ログはまだありません。</div></article>
         </section>
 
+        <!-- SETTINGS -->
         <section class="view" id="settingsView">
           <div class="view-heading"><div><h2>設定</h2><p>Autonomous Coreの基本設定。</p></div></div>
           <article class="panel">
             <h3>接続設定</h3>
             <div class="settings-row"><span>データベース</span><span id="supabaseStatus">未接続</span></div>
             <div class="settings-row"><span>自律実行エンジン</span><span>未接続</span></div>
-            <div class="settings-row"><span>AI API</span><span>未設定</span></div>
+            <div class="settings-row"><span>数学研究エンジン</span><span>未接続</span></div>
+            <div class="settings-row"><span>外部システム連携</span><span>未接続</span></div>
+            <div class="settings-row"><span>バックグラウンド実行</span><span>未確認</span></div>
           </article>
         </section>
 
       </div>
     </main>
   </div>
+
+  <!-- Fixed bottom navigation -->
+  <nav class="bottom-navigation" aria-label="メインナビゲーション">
+    <button type="button" class="bottom-nav-button active" data-view="dashboard">
+      <span>▦</span>
+      <small>ダッシュボード</small>
+    </button>
+    <button type="button" class="bottom-nav-button" data-view="research">
+      <span>⌕</span>
+      <small>研究室</small>
+    </button>
+  </nav>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
